@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mapmunk — something new is on the way</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Some roads aren’t ridden alone. Something new is on the way: leave your email and be the first to know.">
+<meta name="theme-color" content="#0B1114">
+<link rel="canonical" href="https://mapmunk.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mapmunk">
+<meta property="og:url" content="https://mapmunk.com/">
+<meta property="og:title" content="Something new is on the way">
+<meta property="og:description" content="Some roads aren’t ridden alone. Leave your email and be the first to know.">
+<meta property="og:image" content="https://mapmunk.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/BarlowCondensed-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/Barlow-Regular.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/Barlow-SemiBold.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/BarlowCondensed-SemiBold.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/BarlowCondensed-Bold.woff2) format("woff2")}
+:root{ /* one night scene fills the screen: words top left, controls bottom left, a single finale in the centre */
+  --ground:#0B1114; --ink:#F4F7F8; --soft:#A9B8BF; --mute:#8FA3AD; --amber:#FFB224; --on-amber:#1B1300; --sky:#7CC7FF;
+  --glass:rgba(16,22,26,.68); --glass-line:rgba(255,255,255,.14); --control:rgba(255,255,255,.07); --control-line:rgba(255,255,255,.16);
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --sans:Barlow,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+*,*::before,*::after{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+p,h1,h2{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.03) 22%,rgba(255,255,255,0) 60%),var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--glass-line);box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(255,255,255,.05)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:23px;border:1px solid var(--control-line);background:var(--control);font:600 15px/20px var(--sans);cursor:pointer;white-space:nowrap}
+.pill:disabled{cursor:default;color:var(--mute)}
+.kicker{font:600 12px/16px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<noscript><p style="margin:0;padding:24px;font:16px/1.5 sans-serif;color:#F4F7F8">Mapmunk: something new is on the way. This page needs JavaScript. Write to ride@mapmunk.com and we’ll tell you first.</p></noscript>
+<div id="app">
+
+<style>
+#app{position:relative;height:100%;min-height:540px;overflow:hidden;isolation:isolate}
+#scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#scene.dragging{cursor:grabbing}
+.top{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px 0 12px;pointer-events:none}
+.top .logo{display:block;width:140px;height:auto}
+.top .pill{pointer-events:auto}
+.pill.amber{border:0;background:var(--amber);color:var(--on-amber);box-shadow:0 10px 28px rgba(255,178,36,.32),inset 0 1px 0 rgba(255,255,255,.55)}
+.top,.caption,.panel,.hint{transition:opacity .45s ease,visibility 0s}
+#app.fin .top,#app.fin .caption,#app.fin .panel,#app.fin .hint{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility 0s .45s}
+@media (min-width:900px){.top{padding:26px 40px 0 38px}.top .logo{width:168px}}
+</style>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header class="top">
+<svg class="logo" role="img" aria-label="Mapmunk" viewBox="0 0 1200 360"><g transform="translate(6 13) scale(0.64)"><path d="M106 349 V190 A50 50 0 0 1 206 190 V257 A50 50 0 0 0 306 257 V190 A50 50 0 0 1 406 190 V372" fill="none" stroke="#FFB224" stroke-width="56"></path><circle cx="106" cy="372" r="28.5" fill="none" stroke="#FFB224" stroke-width="17"></circle><circle cx="406" cy="372" r="37" fill="#F4F7F8"></circle></g><g transform="translate(344 218)" fill="none" stroke="#F4F7F8" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(8.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(162.5 0)"><circle cx="38" cy="-38" r="38"></circle><path d="M76 -76 V0"></path></g><g transform="translate(279.5 0)"><path d="M0 -76 V30"></path><circle cx="38" cy="-38" r="38"></circle></g><g transform="translate(389.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(550.5 0)"><path d="M0 -76 V-30 A30 30 0 0 0 60 -30 V-76"></path></g><g transform="translate(651.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0"></path></g><g transform="translate(752.5 0)"><path d="M0 -106 V0"></path><path d="M43 -76 L0 -34 L46 0"></path></g></g></svg>
+<button id="skip" class="pill amber" type="button">Notify me</button>
+</header>
+
+<style>
+.caption{position:absolute;z-index:2;top:74px;left:20px;right:20px;pointer-events:none}
+.beat{margin-top:8px;max-width:9.6em;min-height:2.1em;font:700 clamp(28px,5.6vh,38px)/1.05 var(--display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance;transition:opacity .3s ease,transform .3s ease}
+.beat.swap{opacity:0;transform:translateY(8px)}
+.hint{position:absolute;z-index:2;left:0;right:0;bottom:calc(var(--panel-h,250px) + 20px);text-align:center;font:400 13px/17px var(--sans);color:var(--soft);pointer-events:none}
+.hint.off{opacity:0}
+@media (min-width:900px){.caption{top:clamp(84px,12.5vh,112px);left:48px;right:auto;width:36%}.beat{margin-top:12px;min-height:2em;font-size:clamp(40px,min(5.4vw,8.4vh),64px);line-height:1}.hint{left:38%;bottom:30px}}
+</style>
+<div class="caption">
+<p class="kicker">Coming soon</p>
+<h1 id="beat" class="beat">Some roads aren’t ridden alone.</h1>
+</div>
+<p id="hint" class="hint">Drag to look around</p>
+
+<style>
+.panel{position:absolute;z-index:2;left:10px;right:10px;bottom:10px;display:grid;gap:10px;padding:16px 14px 14px;border-radius:38px}
+.readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px}
+.readouts div{display:flex;flex-direction:column;min-width:0}
+.readouts b{font:600 26px/28px var(--display);font-variant-numeric:tabular-nums}
+.readouts span{font:400 13px/17px var(--sans);color:var(--mute)}
+.call svg{flex:none;width:20px;height:20px}
+.call.nudge{animation:nudge 2.2s ease-in-out infinite}
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.09)}}
+.seg{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:6px}
+.seg .pill{padding:0 6px}
+.seg .pill[aria-pressed="true"]{border-color:transparent;background:var(--amber);color:var(--on-amber)}
+.pace{display:none;grid-template-columns:auto 1fr;align-items:center;gap:14px;padding:0 10px}
+.pace input{-webkit-appearance:none;appearance:none;width:100%;height:40px;margin:0;background:transparent;cursor:pointer}
+.pace input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--control-line)}
+.pace input::-moz-range-track{height:4px;border-radius:2px;background:var(--control-line)}
+.pace input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border:0;border-radius:50%;background:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.pace input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+@media (min-width:900px){.panel{left:38px;right:auto;bottom:34px;width:408px;padding:20px 16px 14px}.pace{display:grid}}
+</style>
+<section class="panel glass" aria-label="Your ride">
+<div class="readouts">
+<div><b id="rN">1</b><span id="rNl">alone</span></div>
+<div><b id="rBpm">64</b><span>pulse</span></div>
+<div><b id="rEta">0:35</b><span>to the top</span></div>
+</div>
+<button id="call" class="pill call nudge" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span id="callT">Call your people</span></button>
+<div class="seg" role="group" aria-label="Where you watch from">
+<button class="pill" type="button" data-view="vale" aria-pressed="true">Valley</button>
+<button class="pill" type="button" data-view="sa" aria-pressed="false">With the group</button>
+<button class="pill" type="button" data-view="sus" aria-pressed="false">Above</button>
+</div>
+<label class="pace kicker" for="pace"><span>Pace</span><input id="pace" type="range" min="0" max="100" value="35"></label>
+</section>
+
+<style>
+.end{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:16px 20px 12px;text-align:center;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+.end.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s}
+.end-in{display:flex;flex-direction:column;align-items:center;flex:none;width:100%;max-width:440px;margin:auto 0}
+.end-logo{display:block;width:min(320px,78vw,38vh);height:auto}
+.end h2{margin-top:10px;font:700 clamp(34px,6.4vh,44px)/1 var(--display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance}
+.end-sub{margin-top:14px;font:400 17px/26px var(--sans);color:var(--soft);text-wrap:balance}
+.form{display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:22px;padding:10px;border-radius:38px}
+.form input{flex:999 1 170px;min-width:0;height:56px;padding:0 20px;border-radius:28px;border:1px solid var(--control-line);background:var(--control);font:400 17px/22px var(--sans)}
+.form input::placeholder{color:var(--mute);opacity:1}
+.cta{flex:1 0 auto;height:56px;padding:0 28px;border:0;border-radius:28px;background:var(--amber);color:var(--on-amber);font:600 18px/22px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(255,178,36,.32),inset 0 1px 0 rgba(255,255,255,.55)}
+.note{margin-top:12px;font:400 13px/18px var(--sans);color:var(--mute)}
+.note .err{color:#FF8A7A}
+.cta:disabled{opacity:.7;cursor:default}
+.link{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.legal a{color:inherit}
+.done{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:22px;padding:22px 16px 16px;border-radius:38px}
+.done svg{display:block;width:40px;height:40px}
+.done-t{margin-top:12px;font:700 26px/28px var(--display);letter-spacing:.01em;text-transform:uppercase}
+.done-s{margin-top:4px;font:400 16px/22px var(--sans);color:var(--soft)}
+.done .pill{align-self:stretch;margin-top:18px}
+.again{margin-top:18px}
+.legal{flex:none;margin-top:16px;font:400 12px/16px var(--sans);color:var(--mute)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (min-width:900px){.end h2{font-size:clamp(38px,7.4vh,56px)}.end-logo{width:min(340px,38vh)}}
+</style>
+<section id="end" class="end" aria-label="Sign up" inert>
+<div class="end-in">
+<svg id="endLogo" class="end-logo" role="img" aria-label="Mapmunk" viewBox="0 0 900 552"><g id="endSym" opacity="0" transform="translate(245.2 -39.6) scale(0.8)"><path d="M106 349 V190 A50 50 0 0 1 206 190 V257 A50 50 0 0 0 306 257 V190 A50 50 0 0 1 406 190 V372" fill="none" stroke="#FFB224" stroke-width="56"></path><circle cx="106" cy="372" r="28.5" fill="none" stroke="#FFB224" stroke-width="17"></circle><circle cx="406" cy="372" r="37" fill="#F4F7F8"></circle></g><g transform="translate(46.5 462.5)" fill="none" stroke="#F4F7F8" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(8.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(162.5 0)"><circle cx="38" cy="-38" r="38"></circle><path d="M76 -76 V0"></path></g><g transform="translate(279.5 0)"><path d="M0 -76 V30"></path><circle cx="38" cy="-38" r="38"></circle></g><g transform="translate(389.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(550.5 0)"><path d="M0 -76 V-30 A30 30 0 0 0 60 -30 V-76"></path></g><g transform="translate(651.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0"></path></g><g transform="translate(752.5 0)"><path d="M0 -106 V0"></path><path d="M43 -76 L0 -34 L46 0"></path></g></g></svg>
+<p class="kicker">Coming soon</p>
+<h2>Something new is on the way.</h2>
+<p class="end-sub">We won’t say what just yet. Leave your email and be the first to know.</p>
+<form id="form" class="form glass" novalidate>
+<label class="sr" for="email">Your email address</label>
+<input id="email" type="email" autocomplete="email" placeholder="your email address">
+<div class="sr" aria-hidden="true"><input id="website" type="text" name="website" tabindex="-1" autocomplete="off"></div>
+<button class="cta" type="submit">Notify me</button>
+</form>
+<p id="note" class="note">We’ll only write when there’s something to see. No spam. <button class="link" type="button" data-privacy>Privacy</button></p>
+<div id="done" class="done glass" role="status" hidden>
+<svg aria-hidden="true" viewBox="66.5 58.4 395.3 395.3"><path fill="#FFB224" fill-rule="evenodd" d="M378.6 245.99A62.06 62.06 0 0 1 384.4 278.44A8.56 8.56 0 0 0 390.62 287.47L394.85 288.65A14.98 14.98 0 0 1 387.84 317.76L381.97 316.57A8.56 8.56 0 0 0 372.1 322.4L355.83 374.41A92.02 92.02 0 0 1 345.93 395.9A8.56 8.56 0 0 0 353.18 409.01L371.56 409.01A14.98 14.98 0 0 1 371.56 438.97L171.64 438.97A73.83 73.83 0 0 1 99.15 351.14A260.01 260.01 0 0 1 173.82 213.41A31.03 31.03 0 0 0 160.82 161.27A24.61 24.61 0 0 1 174.39 113.95A80.25 80.25 0 0 1 208.01 248.82A210.79 210.79 0 0 0 158.22 323.45A8.56 8.56 0 0 0 163.39 334.67A8.56 8.56 0 0 0 174.15 329.71A193.67 193.67 0 0 1 262.75 229.86A25.68 25.68 0 0 0 274.86 198.84A70.62 70.62 0 0 1 286.23 131.91A8.56 8.56 0 0 0 285.57 120.54A27.82 27.82 0 1 1 332.85 97.58A8.56 8.56 0 0 0 341.37 105.13A70.62 70.62 0 0 1 405.5 145.68L428.88 195.37A16.05 16.05 0 0 1 421.1 216.77L382.72 234.53A8.56 8.56 0 0 0 378.6 245.99ZM350.16 162.91A14.98 14.98 0 0 1 380.12 162.91A14.98 14.98 0 0 1 350.16 162.91ZM187.65 349.46A174.41 174.41 0 0 1 277.98 243.69A8.56 8.56 0 0 1 285.49 259.08A157.29 157.29 0 0 0 204.02 354.46A8.56 8.56 0 0 1 187.65 349.46ZM224.73 353.24A138.03 138.03 0 0 1 287.52 279.73A8.56 8.56 0 0 1 295.82 294.7A120.91 120.91 0 0 0 240.82 359.1A8.56 8.56 0 0 1 224.73 353.24Z"></path></svg>
+<p class="done-t">You’re on the list.</p>
+<p class="done-s">We’ll be in touch when it’s ready.</p>
+<button id="copy" class="pill" type="button">Send it to a friend</button>
+</div>
+<button id="again" class="pill again" type="button">Ride it again</button>
+</div>
+<p class="legal">© <span id="year">2026</span> Mapmunk · A product of MIBO TRADE IMPORT EXPORT S.R.L. · <a href="mailto:ride@mapmunk.com">ride@mapmunk.com</a> · <button class="link" type="button" data-privacy>Privacy</button></p>
+</section>
+
+<style>
+.sheet{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);padding:26px 22px 20px;border-radius:38px;color:var(--ink);overflow-y:auto}
+.sheet::backdrop{background:rgba(11,17,20,.72)}
+.sheet h2{font:700 26px/28px var(--display);letter-spacing:.01em;text-transform:uppercase}
+.sheet p{margin-top:12px;font:400 15px/22px var(--sans);color:var(--soft)}
+.sheet b{color:var(--ink);font-weight:600}
+.sheet .pill{margin-top:20px}
+</style>
+<dialog id="privacy" class="sheet glass" aria-labelledby="privacyT">
+<h2 id="privacyT">Privacy</h2>
+<p><b>Who we are.</b> Mapmunk is a product of MIBO TRADE IMPORT EXPORT S.R.L., Șos. Bucium 57A, Iași, Romania. Write to us at ride@mapmunk.com.</p>
+<p><b>What we keep.</b> The email address you leave here, the language of the page and the date. Nothing else. This page sets no cookies and does no tracking.</p>
+<p><b>Why.</b> To tell you when Mapmunk is ready and to invite you to try it early. We keep your address because you asked us to, and for no other reason.</p>
+<p><b>Who handles it.</b> The page is delivered by GitHub, which sees your IP address when it sends you the page, as any web host does. The list is kept in Google Workspace. Both work on our behalf. We don’t sell or share your address.</p>
+<p><b>How long.</b> Until you ask us to remove it, and at most twelve months after launch.</p>
+<p><b>Your choices.</b> Write to ride@mapmunk.com at any time to see, correct or delete your address, or to withdraw your consent. You can also complain to your data protection authority; in Romania that is ANSPDCP.</p>
+<button class="pill" type="button" data-close>Close</button>
+</dialog>
+
+</div>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const ease = (t) => { t = clamp(t, 0, 1); return t < .5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2; };
+const PI = Math.PI, RAD = PI / 180;
+
+/* ---------- the road: the exact path of the Mapmunk symbol, in the symbol's own units ---------- */
+const HW = 28;      // half of the symbol's 56-unit stroke
+const HW3 = 10;     // half of the road's width while the scene has depth
+const RISE = 42;    // height gained in each hairpin
+const SEGS = [
+  { x0: 106, y0: 372, x1: 106, y1: 190 },
+  { cx: 156, cy: 190, a0: PI, a1: 2 * PI },
+  { x0: 206, y0: 190, x1: 206, y1: 257 },
+  { cx: 256, cy: 257, a0: PI, a1: 0 },
+  { x0: 306, y0: 257, x1: 306, y1: 190 },
+  { cx: 356, cy: 190, a0: PI, a1: 2 * PI },
+  { x0: 406, y0: 190, x1: 406, y1: 372 },
+];
+let TOTAL = 0;
+for (const g of SEGS) { g.len = g.cx === undefined ? Math.hypot(g.x1 - g.x0, g.y1 - g.y0) : 50 * Math.abs(g.a1 - g.a0); g.s0 = TOTAL; TOTAL += g.len; }
+const S0 = 23;      // the symbol's stroke starts here, inside the start ring
+const TOP = RISE * 3;
+
+// Position, height, direction, bend (0..1) and which side the bend's centre is on, at distance s along the road.
+function at(s, o) {
+  if (s <= 0) { o.x = 106; o.y = 372 - s; o.z = 0; o.tx = 0; o.ty = -1; o.arc = 0; o.ins = 0; return o; }
+  if (s >= TOTAL) { o.x = 406; o.y = 372 + (s - TOTAL); o.z = TOP; o.tx = 0; o.ty = 1; o.arc = 0; o.ins = 0; return o; }
+  let i = 0; while (i < 6 && s > SEGS[i].s0 + SEGS[i].len) i++;
+  const g = SEGS[i], u = (s - g.s0) / g.len;
+  if (g.cx === undefined) {
+    o.x = lerp(g.x0, g.x1, u); o.y = lerp(g.y0, g.y1, u); o.z = RISE * (i >> 1);
+    o.tx = (g.x1 - g.x0) / g.len; o.ty = (g.y1 - g.y0) / g.len; o.arc = 0; o.ins = 0;
+  } else {
+    const a = lerp(g.a0, g.a1, u), dir = g.a1 > g.a0 ? 1 : -1;
+    o.x = g.cx + 50 * Math.cos(a); o.y = g.cy + 50 * Math.sin(a); o.z = RISE * (i >> 1) + RISE * smooth(u);
+    o.tx = -Math.sin(a) * dir; o.ty = Math.cos(a) * dir; o.arc = Math.sin(PI * u); o.ins = dir;
+  }
+  return o;
+}
+const o1 = {}, o2 = {}, o3 = {};
+
+const RB = [];      // cross-sections of the road: distance, centre, height, side normal, bend side
+for (let i = 0; i < 7; i++) {
+  const g = SEGS[i], from = i === 0 ? 10 : g.s0, len = g.s0 + g.len - from, m = Math.max(2, Math.ceil(len / (g.cx === undefined ? 9 : 5)));
+  for (let k = i === 0 ? 0 : 1; k <= m; k++) { const s = Math.min(TOTAL, from + len * k / m); at(s === TOTAL ? TOTAL - 1e-6 : s, o1); RB.push({ s, x: o1.x, y: o1.y, z: o1.z, nx: -o1.ty, ny: o1.tx, ins: o1.ins }); }
+}
+
+/* ---------- the mountain: flat where the road runs, a slope with a few bumps everywhere else ---------- */
+const TP = [];
+for (let s = -44; s <= TOTAL + 44; s += 8) { at(s, o1); TP.push(o1.x, o1.y, o1.z); }
+function natural(x, y) {
+  const wy = smooth((y + 90) / 190) * (1 - smooth((y - 455) / 160));
+  let sx;
+  if (x < 30) sx = -32 - 8 * smooth((30 - x) / 120);
+  else if (x < 440) sx = .42 * (x - 106);
+  else sx = 140.3 + 46 * smooth((x - 440) / 110) - 80 * smooth((x - 560) / 100);
+  const bumps = 7 * Math.sin(x / 37 + 1.3) * Math.cos(y / 29 - .4) + 4 * Math.sin((x + y) / 19 + 2);
+  return -40 + (sx + 40) * wy + bumps * (.35 + .65 * wy);
+}
+function terrain(x, y) {
+  const nat = natural(x, y);
+  if (x < -8 || x > 520 || y < 26 || y > 504) return nat;
+  let ws = 0, zs = 0, dm = 1e9;
+  for (let k = 0; k < TP.length; k += 3) {
+    const dx = x - TP[k], dy = y - TP[k + 1], d2 = dx * dx + dy * dy;
+    if (d2 < dm) dm = d2;
+    const w = Math.exp(-d2 / 968); ws += w; zs += w * TP[k + 2];
+  }
+  const w = smooth((Math.sqrt(dm) - 34) / 50);
+  return w >= 1 || ws < 1e-9 ? nat : lerp(zs / ws, nat, w);
+}
+
+let CT = null, CTN = 0;     // contour segments: x1, y1, x2, y2, height, index line?, fade towards the edge of the model
+function buildContours() {
+  const X0 = -170, Y0 = -160, C = 7.5, NX = 115, NY = 112, g = new Float32Array(NX * NY), out = [];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) g[j * NX + i] = terrain(X0 + i * C, Y0 + j * C);
+  for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    const a = g[j * NX + i], b = g[j * NX + i + 1], c = g[(j + 1) * NX + i + 1], d = g[(j + 1) * NX + i];
+    const lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
+    if (hi - lo < 1e-4) continue;
+    const x = X0 + i * C, y = Y0 + j * C, fade = 1 - smooth((Math.hypot(x - 256, y - 256) - 330) / 130);
+    if (fade < .04) continue;
+    // levels sit 3.5 above the round heights, so none of them falls on a flat stretch of road
+    for (let li = Math.ceil((lo + 52.5) / 7); li <= Math.floor((hi + 52.5) / 7); li++) {
+      const lv = li * 7 - 52.5, idx = (a > lv ? 1 : 0) | (b > lv ? 2 : 0) | (c > lv ? 4 : 0) | (d > lv ? 8 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const tx = x + C * (lv - a) / (b - a), ry = y + C * (lv - b) / (c - b), bx = x + C * (lv - d) / (c - d), ly = y + C * (lv - a) / (d - a), mj = li % 5 === 0 ? 1 : 0;
+      switch (idx) {
+        case 1: case 14: out.push(x, ly, tx, y, lv, mj, fade); break;
+        case 2: case 13: out.push(tx, y, x + C, ry, lv, mj, fade); break;
+        case 3: case 12: out.push(x, ly, x + C, ry, lv, mj, fade); break;
+        case 4: case 11: out.push(x + C, ry, bx, y + C, lv, mj, fade); break;
+        case 6: case 9: out.push(tx, y, bx, y + C, lv, mj, fade); break;
+        case 7: case 8: out.push(x, ly, bx, y + C, lv, mj, fade); break;
+        case 5: out.push(x, ly, tx, y, lv, mj, fade, x + C, ry, bx, y + C, lv, mj, fade); break;
+        default: out.push(tx, y, x + C, ry, lv, mj, fade, x, ly, bx, y + C, lv, mj, fade);
+      }
+    }
+  }
+  CT = Float32Array.from(out); CTN = out.length / 7;
+}
+
+/* ---------- camera: east, north, up; the scene's y axis points south, as on the symbol ---------- */
+const cam = { x: 256, y: 900, z: 400, tx: 256, ty: 262, tz: 52 };
+let fe = 0, fn = 1, fu = 0, re = 1, rn = 0, ru = 0, te = 0, tn = 0, tu = 1;
+let F = 1000, ox = 0, oy = 0;       // focal length in px and where the view's centre sits on screen
+let T = 0, fx = 0, fy = 0, fs = 1;  // how flat the view is (0..1) and where the flat symbol sits: screen = fx + fs * x
+const NEAR = 6;
+function basis() {
+  const e = cam.tx - cam.x, n = cam.y - cam.ty, u = cam.tz - cam.z, l = Math.hypot(e, n, u) || 1;
+  fe = e / l; fn = n / l; fu = u / l;
+  const k = smooth((Math.abs(fu) - .975) / .02), hl = Math.hypot(k, 1 - k), hn = k / hl, hu = (1 - k) / hl;   // looking straight down: north is up
+  const a = fn * hu - fu * hn, b = -fe * hu, c = fe * hn, rl = Math.hypot(a, b, c) || 1;
+  re = a / rl; rn = b / rl; ru = c / rl;
+  te = rn * fu - ru * fn; tn = ru * fe - re * fu; tu = re * fn - rn * fe;
+}
+const q = { x: 0, y: 0, z: 0 };
+function proj(X, Y, Z) {            // a point of the scene on screen; false when it is behind the camera
+  const e = X - cam.x, n = cam.y - Y, u = Z - cam.z, zc = e * fe + n * fn + u * fu;
+  if (T >= 1) { q.x = fx + fs * X; q.y = fy + fs * Y; q.z = Math.max(zc, NEAR); return true; }
+  if (zc < NEAR) return false;
+  let sx = ox + F * (e * re + n * rn + u * ru) / zc, sy = oy - F * (e * te + n * tn + u * tu) / zc;
+  if (T > 0) { sx += (fx + fs * X - sx) * T; sy += (fy + fs * Y - sy) * T; }
+  q.x = sx; q.y = sy; q.z = zc; return true;
+}
+const CA = new Float64Array(8000), CB = new Float64Array(8000);
+function tracePoly(w, count) {      // adds the outline of a polygon (x, y, z triples) to the current path, cut at the camera
+  let m = 0, behind = false;
+  for (let i = 0; i < count; i++) {
+    const X = w[i * 3], Y = w[i * 3 + 1], e = X - cam.x, n = cam.y - Y, u = w[i * 3 + 2] - cam.z, zc = e * fe + n * fn + u * fu;
+    if (zc < NEAR) behind = true;
+    CA[m++] = e * re + n * rn + u * ru; CA[m++] = e * te + n * tn + u * tu; CA[m++] = zc; CA[m++] = X; CA[m++] = Y;
+  }
+  let src = CA, cnt = count;
+  if (behind && T < 1) {
+    let k = 0;
+    for (let i = 0; i < count; i++) {
+      const a = i * 5, b = ((i + 1) % count) * 5, za = CA[a + 2], zb = CA[b + 2], ina = za >= NEAR;
+      if (ina) for (let j = 0; j < 5; j++) CB[k++] = CA[a + j];
+      if (ina !== (zb >= NEAR)) { const t = (NEAR - za) / (zb - za); for (let j = 0; j < 5; j++) CB[k++] = CA[a + j] + (CA[b + j] - CA[a + j]) * t; }
+    }
+    src = CB; cnt = k / 5;
+    if (cnt < 3) return false;
+  }
+  for (let i = 0; i < cnt; i++) {
+    const p = i * 5, zc = Math.max(src[p + 2], NEAR);
+    let sx = ox + F * src[p] / zc, sy = oy - F * src[p + 1] / zc;
+    if (T > 0) { sx += (fx + fs * src[p + 3] - sx) * T; sy += (fy + fs * src[p + 4] - sy) * T; }
+    if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+  }
+  ctx.closePath();
+  return true;
+}
+
+/* ---------- pieces of road ---------- */
+const XS = new Float64Array(1300), WB = new Float64Array(1500), QW = new Float64Array(12);
+function strip(sa, sb, hw, dz) {    // outline of the road from sa to sb, hw wide on each side; returns the number of corners
+  if (sb - sa < .05) return 0;
+  let m = 0;
+  at(sa, o1); XS[m++] = o1.x; XS[m++] = o1.y; XS[m++] = o1.z; XS[m++] = -o1.ty; XS[m++] = o1.tx; XS[m++] = o1.ins;
+  for (let i = 0; i < RB.length; i++) {
+    const p = RB[i];
+    if (p.s <= sa + .05) continue;
+    if (p.s >= sb - .05) break;
+    XS[m++] = p.x; XS[m++] = p.y; XS[m++] = p.z; XS[m++] = p.nx; XS[m++] = p.ny; XS[m++] = p.ins;
+  }
+  at(Math.min(sb, TOTAL - 1e-6), o1); XS[m++] = o1.x; XS[m++] = o1.y; XS[m++] = o1.z; XS[m++] = -o1.ty; XS[m++] = o1.tx; XS[m++] = o1.ins;
+  const c = m / 6, inner = Math.min(hw, 46);   // inside a hairpin a wide glow stops short of the bend's centre
+  let w = 0;
+  for (let i = 0; i < c; i++) { const p = i * 6, h = XS[p + 5] > 0 ? inner : hw; WB[w++] = XS[p] + XS[p + 3] * h; WB[w++] = XS[p + 1] + XS[p + 4] * h; WB[w++] = XS[p + 2] + dz; }
+  for (let i = c - 1; i >= 0; i--) { const p = i * 6, h = XS[p + 5] < 0 ? inner : hw; WB[w++] = XS[p] - XS[p + 3] * h; WB[w++] = XS[p + 1] - XS[p + 4] * h; WB[w++] = XS[p + 2] + dz; }
+  return c * 2;
+}
+function disc(cx, cy, z, r, n) {    // a flat circle lying on the ground
+  for (let i = 0; i < n; i++) { const a = 2 * PI * i / n; WB[i * 3] = cx + r * Math.cos(a); WB[i * 3 + 1] = cy + r * Math.sin(a); WB[i * 3 + 2] = z; }
+  return n;
+}
+
+/* ---------- colours ---------- */
+const AMB = [255, 178, 36], GND = [11, 17, 20], UNLIT = [51, 66, 75];
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const rgb = (c) => 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+
+/* ---------- state ---------- */
+const st = { phase: 'intro', pt: 0, view: 'vale', pace: 35, sent: false };
+const riders = [{ s: 0, v: 0, a: 0, lane: -1 }];
+let time = 0, drawn = S0, conK = 1, ridK = 1, endK = 0, endShown = false, running = false, raf = 0, last = 0;
+let roadHW = HW3, roadS0 = 10, tailS = 0, chaseK = 0;   // the road's half width and start this frame; where the group's tail is; how much we ride with it
+const pulses = []; let beatAt = 0, beatEnv = 0, bpm = 64;
+const orbit = { az: 192, el: 40 }; let azC = 192, el0 = 40, sway = 0, look = 0, zoom = 1, fitD = 900;
+let dragging = false, touched = -99, snapCam = true;
+let flatWant = false, flatFrom = 0, flatT0 = -99;
+let W = 0, H = 0, DPR = 1, wide = false;
+let region = { x: 0, y: 0, w: 300, h: 300 };
+const valeC = { x: 0, y: 0 }, susSlot = { x: 0, y: 0, s: 1 }, endSlot = { x: 0, y: 0, s: 1 };
+
+const app = $('app'), cv = $('scene'), ctx = cv.getContext('2d');
+const capEl = document.querySelector('.caption'), panEl = document.querySelector('.panel'), endEl = $('end'), endLogo = $('endLogo'), endSym = $('endSym');
+const beatEl = $('beat'), hintEl = $('hint'), callEl = $('call'), callT = $('callT'), paceEl = $('pace'), emailEl = $('email');
+
+/* ---------- layout ---------- */
+function bbox() {                   // the road's outline on screen, relative to the view's centre
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const see = (X, Y, Z) => { const e = X - cam.x, n = cam.y - Y, u = Z - cam.z, zc = Math.max(1, e * fe + n * fn + u * fu), sx = F * (e * re + n * rn + u * ru) / zc, sy = -F * (e * te + n * tn + u * tu) / zc; if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; };
+  for (const p of RB) { see(p.x + p.nx * HW, p.y + p.ny * HW, p.z); see(p.x - p.nx * HW, p.y - p.ny * HW, p.z); }
+  for (let i = 0; i < 12; i++) { const a = PI * i / 6; see(106 + 37 * Math.cos(a), 372 + 37 * Math.sin(a), 0); see(406 + 37 * Math.cos(a), 372 + 37 * Math.sin(a), TOP); }
+  return { w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+function pose(az, el, d) { const ce = Math.cos(el * RAD), a = az * RAD; cam.tx = 256; cam.ty = 262; cam.tz = 52; cam.x = 256 + d * ce * Math.sin(a); cam.y = 262 - d * ce * Math.cos(a); cam.z = 52 + d * Math.sin(el * RAD); basis(); }
+function fitVale() {                // how far the camera stands so the whole road fits its part of the screen
+  const keep = [cam.x, cam.y, cam.z, cam.tx, cam.ty, cam.tz];
+  let lo = 200, hi = 6000, bb;
+  for (let i = 0; i < 24; i++) { const d = (lo + hi) / 2; pose(192, el0, d); bb = bbox(); if (bb.w > region.w * .9 || bb.h > region.h * .88) lo = d; else hi = d; }
+  fitD = hi; pose(192, el0, hi); bb = bbox();
+  valeC.x = region.x + region.w / 2 - bb.cx; valeC.y = region.y + region.h / 2 - bb.cy;
+  [cam.x, cam.y, cam.z, cam.tx, cam.ty, cam.tz] = keep; basis();
+}
+function layout() {
+  const box = app.getBoundingClientRect();
+  W = box.width; H = box.height; DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  wide = W >= 900; F = 1.45 * H;
+  const pan = panEl.getBoundingClientRect(), cap = capEl.getBoundingClientRect();
+  app.style.setProperty('--panel-h', Math.round(pan.height) + 'px');
+  if (wide) region = { x: W * .38, y: 84, w: W * .62 - 40, h: H - 84 - 64 };
+  else { const top = cap.bottom - box.top + 4, bot = pan.top - box.top - 34; region = { x: 12, y: top, w: W - 24, h: Math.max(110, bot - top) }; }
+  el0 = region.w / region.h < 1.15 ? 43 : 38;
+  if (touched < 0) orbit.el = el0;
+  fitVale();
+  const s = Math.min(region.w * .9 / 412, region.h * .84 / 342);
+  susSlot.s = s; susSlot.x = region.x + region.w / 2 - 256 * s; susSlot.y = region.y + region.h / 2 - 261 * s;
+  const lr = endLogo.getBoundingClientRect(), k = lr.width / 900;   // the symbol's place inside the stacked logo
+  endSlot.s = .8 * k; endSlot.x = lr.left - box.left + 245.2 * k; endSlot.y = lr.top - box.top - 39.6 * k;
+  if (!running && st.phase !== 'end') draw();
+}
+
+/* ---------- what moves ---------- */
+function step(dt) {
+  st.pt += dt;
+  const lead = riders[0], base = 17 + .34 * st.pace;
+  at(lead.s, o1);
+  const bend = o1.arc;
+  if (st.phase === 'intro') {
+    drawn = S0 + (TOTAL - S0) * ease(st.pt / 2.2);
+    if (st.pt > 2.6) { st.phase = 'ride'; st.pt = 0; drawn = TOTAL; }
+  } else if (st.phase === 'ride') {
+    lead.v = base * (1 - .34 * bend); lead.s += lead.v * dt;
+    if (lead.s >= TOTAL) { lead.s = TOTAL; lead.v = 0; st.phase = 'arrive'; st.pt = 0; }
+  } else if (st.phase === 'arrive') {
+    let home = true;
+    for (const r of riders) if (r.s < TOTAL - 3) home = false;
+    if ((home && st.pt > .9) || st.pt > 3.2) toReveal();
+  } else if (st.phase === 'reveal') {
+    ridK = 1 - ease(st.pt / .7); endK = ease((st.pt - 1.1) / .9);
+    if (st.pt > 1.8 && !endShown) { endShown = true; endEl.classList.add('on'); endEl.inert = false; }
+    if (st.pt > 2.7) { st.phase = 'end'; finish(); }
+  }
+  const riding = st.phase === 'ride';
+  let inLine = 0;
+  for (let k = 0; k < riders.length; k++) {
+    const r = riders[k];
+    r.a = Math.min(1, r.a + dt * (st.phase === 'intro' ? (st.pt > 1.5 ? 1.6 : 0) : 2.6));
+    if (k === 0) continue;
+    const goal = riding ? Math.max(0, lead.s - 12 * k) : st.phase === 'intro' ? 0 : TOTAL, gap = goal - r.s;
+    if (gap < 20) inLine++;
+    r.v = clamp((riding ? lead.v : 0) + gap * 2.4, riding ? 0 : 26, 260);
+    r.s = Math.min(goal, r.s + r.v * dt);
+  }
+  tailS += (lead.s - 12 * inLine - tailS) * (1 - Math.exp(-dt * 2.2));
+  chaseK += ((st.view === 'sa' && st.phase !== 'reveal' && st.phase !== 'end' ? 1 : 0) - chaseK) * (1 - Math.exp(-dt * 4));
+  // one pulse for the whole group: faster with the pace and in the bends
+  bpm = Math.round(56 + .42 * st.pace + 10 * bend);
+  const period = 60 / bpm;
+  if (time - beatAt >= period) { beatAt = time; if (riding && pulses.length < 4) pulses.push({ s: lead.s, d: 0 }); }
+  const ph = (time - beatAt) / period, lub = Math.max(0, 1 - ph / .16), dub = Math.max(0, 1 - Math.abs(ph - .3) / .12);
+  beatEnv = lub * lub + .55 * dub * dub;
+  for (let i = pulses.length - 1; i >= 0; i--) { const p = pulses[i]; p.d += 300 * dt; if (p.d > 280 || p.s + p.d > TOTAL) pulses.splice(i, 1); }
+  const fin = st.phase === 'reveal' || st.phase === 'end';
+  conK += ((fin ? 0 : st.view === 'sus' ? .5 : 1) - conK) * (1 - Math.exp(-dt * 3.2));
+}
+
+function aim(dt) {                  // where the camera wants to be, and how flat the picture is
+  const fin = st.phase === 'reveal' || st.phase === 'end', view = fin ? 'sus' : st.view, lead = riders[0];
+  let dx, dy, dz, tx, ty, tz, cx, cy, k = 5;
+  if (view === 'vale') {
+    if (!dragging && time - touched > 3) { sway += dt; orbit.az = azC + 13 * Math.sin(sway * .21); }
+    const d = fitD * zoom, ce = Math.cos(orbit.el * RAD), a = orbit.az * RAD;
+    tx = 256; ty = 262; tz = 52; dx = tx + d * ce * Math.sin(a); dy = ty - d * ce * Math.cos(a); dz = tz + d * Math.sin(orbit.el * RAD);
+    cx = valeC.x; cy = valeC.y; k = dragging ? 16 : 5;
+  } else if (view === 'sa') {
+    if (!dragging) look *= Math.exp(-dt * 1.6);
+    at(tailS, o1); at(tailS - 66, o2); at(Math.min(TOTAL + 30, tailS + 44), o3);
+    const c = Math.cos(look * RAD), s = Math.sin(look * RAD), bx = o2.x - o1.x, by = o2.y - o1.y, ax = o3.x - o1.x, ay = o3.y - o1.y;
+    dx = o1.x + bx * c - by * s; dy = o1.y + bx * s + by * c; dz = o2.z + 48;
+    tx = o1.x + ax * c - ay * s; ty = o1.y + ax * s + ay * c; tz = o3.z;
+    cx = wide ? W * .6 : W / 2; cy = wide ? H * .52 : region.y + region.h * .5; k = 3.6;
+  } else {
+    const slot = fin ? endSlot : susSlot;
+    tx = 256; ty = 256; tz = 50; dx = 256; dy = 256 + 70; dz = clamp(F / slot.s, 500, 7000);
+    cx = slot.x + 256 * slot.s; cy = slot.y + 261 * slot.s; k = 4.5;
+  }
+  const g = snapCam ? 1 : 1 - Math.exp(-dt * k), g2 = snapCam ? 1 : 1 - Math.exp(-dt * 5);
+  cam.x += (dx - cam.x) * g; cam.y += (dy - cam.y) * g; cam.z += (dz - cam.z) * g;
+  cam.tx += (tx - cam.tx) * g; cam.ty += (ty - cam.ty) * g; cam.tz += (tz - cam.tz) * g;
+  ox += (cx - ox) * g2; oy += (cy - oy) * g2;
+  const flat = view === 'sus';
+  if (flat !== flatWant) { flatWant = flat; flatFrom = T; flatT0 = time; }
+  T = flat ? lerp(flatFrom, 1, ease((time - flatT0 - .3) / 1.25)) : lerp(flatFrom, 0, ease((time - flatT0) / .7));
+  const slot = fin ? endSlot : susSlot;
+  fs += (slot.s - fs) * g2; fx += (slot.x - fx) * g2; fy += (slot.y - fy) * g2;
+  snapCam = false;
+}
+
+/* ---------- drawing ---------- */
+const NB = 6; let bufs = null; const cnts = new Int32Array(NB * 2);
+function drawContours(alpha) {
+  if (alpha < .01) return;
+  if (!bufs) { bufs = []; for (let i = 0; i < NB * 2; i++) bufs.push(new Float32Array(CTN * 4)); }
+  const dC = Math.hypot(cam.x - 256, cam.y - 256, cam.z - 50), zn = Math.max(30, dC - 330);
+  cnts.fill(0);
+  for (let i = 0, p = 0; i < CTN; i++, p += 7) {
+    let XA = CT[p], YA = CT[p + 1], XB = CT[p + 2], YB = CT[p + 3];
+    const u = CT[p + 4] - cam.z;
+    let e = XA - cam.x, n = cam.y - YA, za = e * fe + n * fn + u * fu, xa = e * re + n * rn + u * ru, ya = e * te + n * tn + u * tu;
+    e = XB - cam.x; n = cam.y - YB;
+    let zb = e * fe + n * fn + u * fu, xb = e * re + n * rn + u * ru, yb = e * te + n * tn + u * tu;
+    if (T < 1) {
+      if (za < NEAR && zb < NEAR) continue;
+      if (za < NEAR) { const t = (NEAR - za) / (zb - za); xa += (xb - xa) * t; ya += (yb - ya) * t; XA += (XB - XA) * t; YA += (YB - YA) * t; za = NEAR; }
+      else if (zb < NEAR) { const t = (NEAR - zb) / (za - zb); xb += (xa - xb) * t; yb += (ya - yb) * t; XB += (XA - XB) * t; YB += (YA - YB) * t; zb = NEAR; }
+    } else { za = Math.max(za, NEAR); zb = Math.max(zb, NEAR); }
+    let ax = ox + F * xa / za, ay = oy - F * ya / za, bx = ox + F * xb / zb, by = oy - F * yb / zb;
+    if (T > 0) { ax += (fx + fs * XA - ax) * T; ay += (fy + fs * YA - ay) * T; bx += (fx + fs * XB - bx) * T; by += (fy + fs * YB - by) * T; }
+    if ((ax < -30 && bx < -30) || (ax > W + 30 && bx > W + 30) || (ay < -30 && by < -30) || (ay > H + 30 && by > H + 30)) continue;
+    const fog = clamp(1 - ((za + zb) * .5 - zn) / 720, 0, .999) * CT[p + 6], bi = (fog * NB | 0) + (CT[p + 5] ? NB : 0), buf = bufs[bi], c = cnts[bi];
+    buf[c] = ax; buf[c + 1] = ay; buf[c + 2] = bx; buf[c + 3] = by; cnts[bi] = c + 4;
+  }
+  ctx.lineCap = 'round';
+  for (let b = 0; b < NB * 2; b++) {
+    const c = cnts[b]; if (!c) continue;
+    const buf = bufs[b], lvl = (b % NB + .5) / NB, major = b >= NB;
+    ctx.beginPath();
+    for (let i = 0; i < c; i += 4) { ctx.moveTo(buf[i], buf[i + 1]); ctx.lineTo(buf[i + 2], buf[i + 3]); }
+    ctx.globalAlpha = alpha * (.1 + .9 * lvl * lvl); ctx.strokeStyle = major ? '#4A5C67' : '#2B3740'; ctx.lineWidth = major ? 1.25 : 1; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+const STARS = [];
+{ let a = 11; const rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; for (let i = 0; i < 110; i++) STARS.push(rnd(), rnd(), .25 + .75 * rnd()); }
+function drawStars() {
+  const k = 1 - T, hl = Math.hypot(fe, fn);
+  if (k < .02 || hl < .08) return;
+  const he = fe / hl, hn = fn / hl, zc = he * fe + hn * fn;
+  if (zc < .02) return;
+  const hy = oy - F * (he * te + hn * tn) / zc, turn = Math.atan2(fe, fn) / (2 * PI) * 2.4;   // the horizon, and how far the sky has turned
+  ctx.fillStyle = '#A9B8BF';
+  for (let i = 0; i < STARS.length; i += 3) {
+    const y = hy - 16 - STARS[i + 1] * STARS[i + 1] * H * .75;
+    if (y < -2) continue;
+    const x = (((STARS[i] - turn) % 1) + 1) % 1 * (W + 60) - 30, m = STARS[i + 2], r = m > .82 ? 1.5 : 1;
+    ctx.globalAlpha = k * m * .5; ctx.fillRect(x, y, r, r);
+  }
+  ctx.globalAlpha = 1;
+}
+
+const order = RB.map((_, i) => i).slice(0, -1), segZ = new Float64Array(RB.length);
+function drawRoad(lit, litCol, dimCol) {
+  const lead = riders[0], sL = Math.min(lead.s, drawn), glow = (1 - T) * (1 - .6 * chaseK);
+  // the road's edge, far pieces first
+  if (T < .97) {
+    for (let i = 0; i < RB.length; i++) { const p = RB[i]; segZ[i] = (p.x - cam.x) * fe + (cam.y - p.y) * fn + (p.z - cam.z) * fu; }
+    order.sort((a, b) => segZ[b] + segZ[b + 1] - segZ[a] - segZ[a + 1]);
+    const wLit = rgb(mix(litCol, GND, .5)), wDim = rgb(mix(dimCol, GND, .5)), wall = lerp(1.5, 4.5, T);
+    ctx.lineWidth = .7; ctx.lineJoin = 'round';
+    for (const i of order) {
+      const a = RB[i], b = RB[i + 1];
+      if (a.s >= drawn || b.s <= roadS0) continue;
+      const col = a.s < sL ? wLit : wDim;
+      for (let side = -1; side <= 1; side += 2) {
+        QW[0] = a.x + a.nx * roadHW * side; QW[1] = a.y + a.ny * roadHW * side; QW[2] = a.z;
+        QW[3] = b.x + b.nx * roadHW * side; QW[4] = b.y + b.ny * roadHW * side; QW[5] = b.z;
+        QW[6] = QW[3]; QW[7] = QW[4]; QW[8] = b.z - wall; QW[9] = QW[0]; QW[10] = QW[1]; QW[11] = a.z - wall;
+        ctx.beginPath();
+        if (tracePoly(QW, 4)) { ctx.fillStyle = col; ctx.strokeStyle = col; ctx.fill(); ctx.stroke(); }
+      }
+    }
+  }
+  // the road itself: the stretch ahead stays dark, the stretch behind the group is lit
+  const aheadNear = (() => { at((sL + drawn) / 2, o1); const za = (o1.x - cam.x) * fe + (cam.y - o1.y) * fn + (o1.z - cam.z) * fu; at((roadS0 + sL) / 2, o1); return za < (o1.x - cam.x) * fe + (cam.y - o1.y) * fn + (o1.z - cam.z) * fu; })();
+  const edge = (1 - endK) * (1 - T * .5);
+  const top = (sa, sb, col, dark) => {
+    const n = strip(sa, sb, roadHW, 0); if (!n) return;
+    ctx.beginPath(); if (!tracePoly(WB, n)) return;
+    ctx.fillStyle = col;
+    if (!dark && glow > .02) {       // the stretch the group has ridden lights the ground around it
+      ctx.shadowColor = 'rgba(255,178,36,' + (.75 * lit * glow).toFixed(3) + ')';
+      ctx.shadowBlur = 34 * DPR; ctx.fill(); ctx.shadowBlur = 12 * DPR; ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    } else ctx.fill();
+    if (dark && edge > .02) { ctx.globalAlpha = edge; ctx.strokeStyle = '#4A5C67'; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1; }   // an unlit road keeps a thin map-style outline
+  };
+  if (aheadNear) { top(roadS0, sL, rgb(litCol), false); top(Math.max(roadS0, sL - 1.5), drawn, rgb(dimCol), true); }
+  else { top(roadS0, drawn, rgb(dimCol), true); top(roadS0, sL, rgb(litCol), false); }
+  // the centre line: it gives the road its sense of speed, and is gone by the time the road has become the symbol
+  const dash = 1 - T;
+  if (dash > .02) {
+    for (let s = Math.ceil(roadS0 / 14) * 14 + 5; s < drawn - 6; s += 14) {
+      const n = strip(s, s + 6, .6, .08); if (!n) continue;
+      ctx.beginPath();
+      if (tracePoly(WB, n)) { ctx.fillStyle = s < sL ? 'rgba(27,19,0,' + (.5 * dash).toFixed(3) + ')' : 'rgba(244,247,248,' + (.22 * dash).toFixed(3) + ')'; ctx.fill(); }
+    }
+  }
+  // the pulse running ahead of the group
+  if (T < .98) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of pulses) {
+      const c = p.s + p.d, k = (1 - p.d / 280) * (1 - T);
+      for (let h = 18; h >= 6; h -= 6) {     // three overlapping pieces, so the pulse has soft ends
+        const n = strip(Math.max(roadS0, c - h), Math.min(drawn, c + h), roadHW, .1);
+        if (n) { ctx.beginPath(); if (tracePoly(WB, n)) { ctx.fillStyle = 'rgba(255,214,140,' + (.12 * k).toFixed(4) + ')'; ctx.fill(); } }
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+function drawRider(r, k) {
+  const a = r.a * k;
+  if (a < .01) return;
+  at(r.s, o1);
+  const lane = r.lane * .34 * roadHW * smooth(r.s / 22) * smooth((TOTAL - r.s) / 22), X = o1.x - o1.ty * lane, Y = o1.y + o1.tx * lane;
+  if (!proj(X, Y, o1.z + 1.2)) return;
+  const sx = q.x, sy = q.y, u = lerp(F / q.z, fs, T);
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  // the light it leaves behind
+  const L = clamp(10 + r.v * .2, 10, 64); let px = sx, py = sy;
+  for (let i = 1; i <= 5; i++) {
+    at(r.s - L * i / 5, o2);
+    if (!proj(o2.x - o2.ty * lane, o2.y + o2.tx * lane, o2.z + 1.2)) break;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(q.x, q.y);
+    ctx.strokeStyle = 'rgba(255,196,92,' + (a * .5 * (1 - i / 6)).toFixed(3) + ')'; ctx.lineWidth = clamp(1.3 * u * (1 - i / 7), 1, 5); ctx.stroke();
+    px = q.x; py = q.y;
+  }
+  // the headlight on the road ahead
+  at(r.s + 2, o2); at(r.s + 27, o3);
+  const p = [];
+  for (const [o, hw] of [[o2, .9], [o3, 4.6], [o3, -4.6], [o2, -.9]]) { if (!proj(o.x - o.ty * (lane + hw), o.y + o.tx * (lane + hw), o.z + .4)) break; p.push(q.x, q.y); }
+  if (p.length === 8) {
+    const grd = ctx.createLinearGradient(sx, sy, (p[2] + p[4]) / 2, (p[3] + p[5]) / 2);
+    grd.addColorStop(0, 'rgba(255,238,200,' + (.34 * a).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,238,200,0)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.lineTo(p[6], p[7]); ctx.closePath(); ctx.fill();
+  }
+  const R = clamp(6.5 * u * (1 + .25 * beatEnv), 4, 46), halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+  halo.addColorStop(0, 'rgba(255,200,104,' + (.6 * a).toFixed(3) + ')'); halo.addColorStop(1, 'rgba(255,178,36,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 2 * PI); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sx, sy, clamp(1.15 * u, 1.2, 6), 0, 2 * PI); ctx.fill();
+}
+
+function draw() {
+  basis();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#0B1114'; ctx.fillRect(0, 0, W, H);
+  if (!CT) return;
+  drawStars();
+  drawContours(conK);
+  const n = riders.length, lit = .45 + .55 * smooth((n - 1) / 6);   // the more of you, the more light on the road
+  const dimCol = mix(UNLIT, AMB, endK), litCol = AMB;
+  roadHW = lerp(HW3, HW, T); roadS0 = lerp(10, S0, T);
+  const ringO = lerp(13, 37, T), ringI = lerp(7, 20, T), dotR = lerp(12, 37, T);
+  // the start ring, in the colour of the lit road
+  const appear = st.phase === 'intro' ? ease(st.pt / .5) : 1;
+  ctx.globalAlpha = appear;
+  ctx.beginPath(); tracePoly(WB, disc(106, 372, 0, ringO, 44)); tracePoly(WB, disc(106, 372, 0, ringI, 36)); ctx.fillStyle = rgb(litCol); ctx.fill('evenodd');
+  ctx.globalAlpha = 1;
+  drawRoad(lit, litCol, dimCol);
+  // the destination: the white dot of the symbol, glowing while the group is on its way
+  const dotIn = st.phase === 'intro' ? ease((st.pt - 2) / .5) : 1;
+  if (dotIn > 0 && proj(406, 372, TOP)) {
+    const u = lerp(F / q.z, fs, T), near = smooth((riders[0].s - TOTAL + 260) / 260), glow = (1 - endK) * (1 - T * .6) * (.3 + .45 * near + .25 * beatEnv) * dotIn;
+    if (glow > .01) {
+      const R = Math.min(dotR * u * 3.4, 120), g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
+      g.addColorStop(0, 'rgba(244,247,248,' + (.36 * glow).toFixed(3) + ')'); g.addColorStop(1, 'rgba(244,247,248,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, 2 * PI); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.globalAlpha = dotIn; ctx.beginPath();
+    if (tracePoly(WB, disc(406, 372, TOP + .2, dotR, 48))) { ctx.fillStyle = '#F4F7F8'; ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  for (let i = riders.length - 1; i >= 0; i--) { const r = riders[i]; drawRider(r, ridK * smooth((TOTAL - r.s) / 9 + (st.phase === 'ride' || st.phase === 'intro' ? 1 : 0))); }
+}
+
+/* ---------- words and numbers ---------- */
+const BEATS = [[0, 'Some roads aren’t ridden alone.'], [205, 'Take the first bend with care.'], [430, 'The second, with a grin.'], [655, 'The third one stays with you.'], [805, 'You reach the top together.']];
+let beatI = 0, beatTimer = 0;
+function ui() {
+  const lead = riders[0], n = riders.length;
+  $('rN').textContent = n; $('rNl').textContent = n === 1 ? 'alone' : 'together';
+  $('rBpm').textContent = bpm;
+  const left = Math.max(0, (TOTAL - lead.s) / ((17 + .34 * st.pace) * .86)), sec = Math.round(left);
+  $('rEta').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  const can = n < 9 && (st.phase === 'ride' || st.phase === 'intro');
+  callEl.disabled = !can; callT.textContent = n >= 9 ? 'Everyone’s here' : n === 1 ? 'Call your people' : 'Call one more';
+  let i = 0; while (i < BEATS.length - 1 && lead.s >= BEATS[i + 1][0]) i++;
+  if (i !== beatI) { beatI = i; beatEl.classList.add('swap'); clearTimeout(beatTimer); beatTimer = setTimeout(() => { beatEl.textContent = BEATS[beatI][1]; beatEl.classList.remove('swap'); }, 300); }
+}
+let hintTimer = 0;
+function showHint(ms) { hintEl.classList.remove('off'); clearTimeout(hintTimer); hintTimer = setTimeout(() => hintEl.classList.add('off'), ms); }
+function setView(v) {
+  if (v !== st.view) showHint(3500);
+  st.view = v;
+  for (const b of document.querySelectorAll('.seg .pill')) b.setAttribute('aria-pressed', b.dataset.view === v ? 'true' : 'false');
+  hintEl.textContent = v === 'sus' ? 'The road, seen from above' : 'Drag to look around' + (wide && v === 'vale' ? ' · keys 1, 2, 3 change the view' : '');
+}
+function call() {
+  if (riders.length >= 9 || (st.phase !== 'ride' && st.phase !== 'intro')) return;
+  riders.push({ s: 0, v: 0, a: 0, lane: riders.length % 2 ? 1 : -1 });
+  callEl.classList.remove('nudge'); ui();
+}
+function toReveal() {
+  if (st.phase === 'reveal' || st.phase === 'end') return;
+  st.phase = 'reveal'; st.pt = 0; app.classList.add('fin');
+  if (!running) { last = 0; running = true; raf = requestAnimationFrame(frame); }
+}
+function finish() {                 // the drawn symbol hands over to the real logo
+  endK = 1; ridK = 0; T = 1; conK = 0;
+  app.classList.add('fin'); endEl.classList.add('on'); endEl.inert = false; endShown = true;
+  endSym.setAttribute('opacity', '1');
+  running = false; cancelAnimationFrame(raf);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#0B1114'; ctx.fillRect(0, 0, W, H);
+}
+function replay() {
+  endSym.setAttribute('opacity', '0'); endEl.classList.remove('on'); endEl.inert = true; endShown = false; app.classList.remove('fin'); endEl.scrollTop = 0; app.scrollTop = 0;
+  riders.forEach((r) => { r.s = 0; r.v = 0; r.a = 0; }); pulses.length = 0; tailS = 0;
+  st.phase = 'ride'; st.pt = 0; drawn = TOTAL; endK = 0; ridK = 1; beatI = 0; beatEl.textContent = BEATS[0][1];
+  fs = endSlot.s; fx = endSlot.x; fy = endSlot.y; T = 1; flatWant = true;
+  setView('vale'); ui();
+  if (!running) { last = 0; running = true; raf = requestAnimationFrame(frame); }
+}
+
+let uiAt = 0;
+function frame(now) {
+  if (!running) return;
+  raf = requestAnimationFrame(frame);
+  const t = now / 1000, dt = last ? Math.min(.05, t - last) : .016; last = t; time += dt;
+  step(dt);
+  if (!running) return;
+  aim(dt); draw();
+  if (time - uiAt > .12) { uiAt = time; ui(); }
+}
+
+/* ---------- hands ---------- */
+const ptrs = new Map(); let pinch0 = 0, zoom0 = 1;
+cv.addEventListener('pointerdown', (e) => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = zoom; }
+  dragging = true; cv.classList.add('dragging');
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0 > 0 && d > 0) zoom = clamp(zoom0 * pinch0 / d, .6, 1.6); return; }
+  if (st.view === 'vale') { orbit.az += dx * .32; orbit.el = clamp(orbit.el + dy * .22, 10, 74); }
+  else if (st.view === 'sa') look = clamp(look + dx * .35, -110, 110);
+  touched = time;
+  if (Math.abs(dx) + Math.abs(dy) > 2) hintEl.classList.add('off');
+});
+const release = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) { dragging = false; cv.classList.remove('dragging'); azC = orbit.az; sway = 0; touched = time; } };
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .0012), .6, 1.6); }, { passive: false });
+for (const b of document.querySelectorAll('.seg .pill')) b.addEventListener('click', () => setView(b.dataset.view));
+callEl.addEventListener('click', call);
+paceEl.addEventListener('input', () => { st.pace = +paceEl.value; ui(); });
+$('skip').addEventListener('click', toReveal);
+app.addEventListener('scroll', () => { app.scrollTop = 0; app.scrollLeft = 0; });
+$('again').addEventListener('click', replay);
+addEventListener('keydown', (e) => {
+  if (e.target === emailEl || e.metaKey || e.ctrlKey || e.altKey || st.phase === 'reveal' || st.phase === 'end') return;
+  if (e.key === '1') setView('vale'); else if (e.key === '2') setView('sa'); else if (e.key === '3') setView('sus'); else if (e.key === '+' || e.key === '=') call();
+});
+const SIGNUP_URL = "";
+const BAD = 'That address looks incomplete. Check it and press again.', DOWN = 'We couldn’t save your address just now. Try again in a minute, or write to ride@mapmunk.com.';
+const say = (msg) => { const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('note').replaceChildren(s); };
+let sending = false;
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (sending) return;
+  const v = emailEl.value.trim(), btn = document.querySelector('.cta');
+  if (v.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { say(BAD); emailEl.focus(); return; }
+  if (!SIGNUP_URL) { say(DOWN); return; }
+  sending = true; btn.disabled = true; btn.textContent = 'Sending…';
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  try {
+    // a plain text body keeps this a simple request, the only kind the list's address answers
+    const res = await fetch(SIGNUP_URL, { method: 'POST', body: JSON.stringify({ email: v, lang: document.documentElement.lang, website: $('website').value }), signal: stop.signal });
+    const out = await res.json();
+    if (out.ok) { st.sent = true; showSent(); } else say(out.error === 'invalid' ? BAD : DOWN);
+  } catch (err) {
+    say(DOWN);
+  }
+  clearTimeout(timer); sending = false; btn.disabled = false; btn.textContent = 'Notify me';
+});
+function showSent() { $('form').hidden = true; $('note').hidden = true; $('done').hidden = false; }
+$('copy').addEventListener('click', () => {
+  const b = $('copy'), url = 'https://mapmunk.com';
+  if (navigator.share) { navigator.share({ title: 'Mapmunk', text: 'Something new is on the way.', url }).catch(() => {}); return; }
+  navigator.clipboard.writeText(url).then(() => { b.textContent = 'Link copied'; }, () => { b.textContent = 'mapmunk.com'; });
+});
+for (const b of document.querySelectorAll('[data-privacy]')) b.addEventListener('click', () => $('privacy').showModal());
+$('privacy').addEventListener('click', (e) => { if (e.target === $('privacy') || e.target.hasAttribute('data-close')) $('privacy').close(); });
+$('year').textContent = new Date().getFullYear();
+
+/* ---------- start ---------- */
+function start(d) {
+  buildContours();
+  const n = clamp(d.n | 0, 1, 9);
+  while (riders.length < n) riders.push({ s: 0, v: 0, a: 0, lane: riders.length % 2 ? 1 : -1 });
+  if (d.pace !== undefined) { st.pace = clamp(+d.pace || 0, 0, 100); paceEl.value = st.pace; }
+  if (typeof d.email === 'string') emailEl.value = d.email;
+  if (d.sent) { st.sent = true; showSent(); }
+  setView(d.view === 'sa' || d.view === 'sus' ? d.view : 'vale');
+  if (n > 1) callEl.classList.remove('nudge');
+  layout();
+  new ResizeObserver(layout).observe(app);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (d.phase === 'end' || d.phase === 'reveal' || (still && d.phase === undefined)) {
+    st.phase = 'end'; drawn = TOTAL; riders.forEach((r) => { r.s = TOTAL; }); fs = endSlot.s; fx = endSlot.x; fy = endSlot.y; flatWant = true; finish(); ui();
+    return;
+  }
+  if (d.s > 0) { st.phase = 'ride'; drawn = TOTAL; riders.forEach((r, k) => { r.s = Math.max(0, Math.min(TOTAL - 1, d.s) - 12 * k); r.a = 1; }); tailS = riders[riders.length - 1].s; }
+  ui(); showHint(8000);
+  running = true; raf = requestAnimationFrame(frame);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ n: riders.length, view: st.view, pace: st.pace, s: Math.round(riders[0].s), phase: st.phase, email: emailEl.value, sent: st.sent }));
+if (hot && hot.ready) hot.ready((d) => start(d || {})); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

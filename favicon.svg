@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mapmunk">
+  <title>Mapmunk</title>
+  <rect width="512" height="512" rx="112" fill="#0B1114"></rect>
+  <path d="M106 349 V190 A50 50 0 0 1 206 190 V257 A50 50 0 0 0 306 257 V190 A50 50 0 0 1 406 190 V372" fill="none" stroke="#FFB224" stroke-width="56"></path>
+  <circle cx="106" cy="372" r="28.5" fill="none" stroke="#FFB224" stroke-width="17"></circle>
+  <circle cx="406" cy="372" r="37" fill="#F4F7F8"></circle>
+</svg>
