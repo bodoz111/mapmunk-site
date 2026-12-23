@@ -544,8 +544,9 @@ function tune(ms) {
   if (tSkip > 0) { tSkip--; return; }
   tBuf[tN++] = ms; if (tN < 30) return;
   tN = 0;
-  const m = Array.from(tBuf).sort((a, b) => a - b)[26];     // the time between two frames that nine in ten of the last frames kept to
-  if (m <= Math.max(21.5, 1.35 * pace0)) {                   // fluent
+  const m = Array.from(tBuf).sort((a, b) => a - b)[24];     // the time between two frames that five in six of the last frames kept to
+  // For some seconds after loading every machine stumbles while the browser warms up; until then only a crawl counts as slow.
+  if (m <= (time < 9 ? 2.2 * Math.max(16.7, pace0) : Math.max(21.5, 1.35 * pace0))) {   // fluent
     tSlow = 0; tBack = 0;
     if (EQ < 1 && tUps > 0 && ++tGood >= 16) { tGood = 0; tUps--; tBack = EQ; sharp(Math.min(1, EQ / .72)); }   // after a good while, one careful step back up
     return;
