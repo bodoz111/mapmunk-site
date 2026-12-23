@@ -774,7 +774,7 @@ addEventListener('keydown', (e) => {
   if (e.target === emailEl || e.metaKey || e.ctrlKey || e.altKey || st.phase === 'reveal' || st.phase === 'end') return;
   if (e.key === '1') setView('vale'); else if (e.key === '2') setView('sa'); else if (e.key === '3') setView('sus'); else if (e.key === '+' || e.key === '=') call();
 });
-const SIGNUP_URL = "";
+const SIGNUP_URL = "https://script.google.com/macros/s/AKfycbz_ms3UkXriKU9eP1Zrd7txnt1El4TRhDxRetT1H2B-QGt9eUGsrARqNqy3RWsFCdSdWg/exec";
 const BAD = 'That address looks incomplete. Check it and press again.', DOWN = 'We couldn’t save your address just now. Try again in a minute, or write to ride@mapmunk.com.';
 const say = (msg) => { const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('note').replaceChildren(s); };
 let sending = false;
