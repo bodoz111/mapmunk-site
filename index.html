@@ -324,7 +324,9 @@ function proj(X, Y, Z) {            // a point of the scene on screen; false whe
   q.x = sx; q.y = sy; q.z = zc; return true;
 }
 const CA = new Float64Array(8000), CB = new Float64Array(8000);
+let pen = null;                     // where a traced outline goes: the scene, unless another canvas is named
 function tracePoly(w, count) {      // adds the outline of a polygon (x, y, z triples) to the current path, cut at the camera
+  const c2 = pen || ctx;
   let m = 0, behind = false;
   for (let i = 0; i < count; i++) {
     const X = w[i * 3], Y = w[i * 3 + 1], e = X - cam.x, n = cam.y - Y, u = w[i * 3 + 2] - cam.z, zc = e * fe + n * fn + u * fu;
@@ -346,9 +348,9 @@ function tracePoly(w, count) {      // adds the outline of a polygon (x, y, z tr
     const p = i * 5, zc = Math.max(src[p + 2], NEAR);
     let sx = ox + F * src[p] / zc, sy = oy - F * src[p + 1] / zc;
     if (T > 0) { sx += (fx + fs * src[p + 3] - sx) * T; sy += (fy + fs * src[p + 4] - sy) * T; }
-    if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+    if (i) c2.lineTo(sx, sy); else c2.moveTo(sx, sy);
   }
-  ctx.closePath();
+  c2.closePath();
   return true;
 }
 
@@ -395,6 +397,16 @@ let region = { x: 0, y: 0, w: 300, h: 300 };
 const valeC = { x: 0, y: 0 }, susSlot = { x: 0, y: 0, s: 1 }, endSlot = { x: 0, y: 0, s: 1 };
 
 const app = $('app'), cv = $('scene'), ctx = cv.getContext('2d'), land = $('land');
+const glowCv = document.createElement('canvas'), gctx = glowCv.getContext('2d'); let GQ = .5;   // the road's glow is painted here, a quarter of the size, and laid on the scene enlarged: a wide soft light loses nothing by it
+// A light without its lamp: the shape is drawn far off to the left, and only the light it casts falls on the canvas.
+// Browsers are meant to allow this; it is tried once, at the scale used later, and where it fails the shape is painted black instead.
+const FAR = 8192; let castOnly = false;
+try {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d');
+  g.setTransform(.5, 0, 0, .5, -64, 0); g.shadowColor = '#fff'; g.shadowBlur = 2; g.shadowOffsetX = 64; g.fillRect(8, 8, 16, 16);
+  castOnly = g.getImageData(8, 8, 1, 1).data[3] > 128;
+} catch (err) { castOnly = false; }
 const capEl = document.querySelector('.caption'), panEl = document.querySelector('.panel'), endEl = $('end'), endLogo = $('endLogo'), endSym = $('endSym');
 const beatEl = $('beat'), hintEl = $('hint'), callEl = $('call'), callT = $('callT'), paceEl = $('pace'), emailEl = $('email');
 
@@ -418,12 +430,13 @@ function fitVale() {                // how far the camera stands so the whole ro
 function sizeCanvases() {
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   if (glOn) { land.width = cv.width; land.height = cv.height; glClean = true; }
+  GQ = DPR / 4; glowCv.width = Math.max(1, Math.ceil(W * GQ)); glowCv.height = Math.max(1, Math.ceil(H * GQ));
 }
 function layout() {
   const box = app.getBoundingClientRect();
   W = box.width; H = box.height;
   const e0 = Math.min(window.devicePixelRatio || 1, 2);
-  if (e0 !== E0 || Math.abs(W * H - tArea) > .3 * tArea) { E0 = e0; EQ = 1; tOff = false; tN = 0; tSkip = 30; tArea = W * H; }   // another screen or another size: sharpness starts over
+  if (e0 !== E0 || Math.abs(W * H - tArea) > .3 * tArea) { E0 = e0; EQ = 1; tOff = false; tN = 0; tSkip = 0; tSlow = 0; tGood = 0; tUps = 2; tBack = 0; tArea = W * H; }   // another screen or another size: sharpness starts over
   DPR = E0 * EQ; sizeCanvases();
   wide = W >= 900; F = 1.45 * H;
   const pan = panEl.getBoundingClientRect(), cap = capEl.getBoundingClientRect();
@@ -521,21 +534,30 @@ function aim(dt) {                  // where the camera wants to be, and how fla
    The scene is drawn as sharp as the screen (at most 2 pixels per point). When frames then come more slowly than the
    screen asks for them, the scene is drawn with fewer pixels, step by step, until it runs smoothly. Words and buttons
    are not part of the canvas and stay sharp either way. */
-let E0 = 1, EQ = 1, pace0 = 16.7, tOff = false, tN = 0, tSkip = 30, tFull = 0, tWas = 0, tMiss = 0, tArea = 0;
+let E0 = 1, EQ = 1, pace0 = 16.7, tOff = false, tN = 0, tSkip = 0, tArea = 0;
+let tFull = 0, tWas = 0, tMiss = 0, tSlow = 0, tGood = 0, tUps = 2, tBack = 0;   // tBack: the sharpness to fall back to while a step up is on trial
 const tBuf = new Float32Array(30);
+function sharp(q) { EQ = q; DPR = E0 * EQ; sizeCanvases(); tSkip = 12; }
 function tune(ms) {
-  if (tOff) return;
+  if (tOff || time < 3) return;                              // the first seconds stumble on any machine and prove nothing
   if (ms > 250) { tN = 0; tSkip = 12; return; }             // the page was away
   if (tSkip > 0) { tSkip--; return; }
   tBuf[tN++] = ms; if (tN < 30) return;
   tN = 0;
-  const m = Array.from(tBuf).sort((a, b) => a - b)[21];     // the time between two frames that seven in ten of the last frames kept to
-  if (m <= Math.max(21.5, 1.35 * pace0)) { if (EQ < 1) tOff = true; return; }   // fluent; once pixels have been given up, it stays that way
+  const m = Array.from(tBuf).sort((a, b) => a - b)[26];     // the time between two frames that nine in ten of the last frames kept to
+  if (m <= Math.max(21.5, 1.35 * pace0)) {                   // fluent
+    tSlow = 0; tBack = 0;
+    if (EQ < 1 && tUps > 0 && ++tGood >= 16) { tGood = 0; tUps--; tBack = EQ; sharp(Math.min(1, EQ / .72)); }   // after a good while, one careful step back up
+    return;
+  }
+  tGood = 0;
+  if (tBack) { sharp(tBack); tBack = 0; tUps = 0; return; }  // the step up did not hold: back down, for good
+  if (EQ === 1 && ++tSlow < 2) return;                       // one slow moment is no reason to give up pixels
   const floor = E0 > 1 ? Math.max(1 / E0, .5) : W * H > 2e6 ? .75 : 1;
   if (EQ === 1) { tFull = m; tMiss = 0; } else tMiss = m > .92 * tWas ? tMiss + 1 : 0;   // did the last step help at all?
   tWas = m;
-  if (tMiss < 3 && EQ > floor + .01) { EQ = Math.max(floor, EQ * (m > 58 ? .6 : m > 42 ? .7 : .85)); DPR = E0 * EQ; sizeCanvases(); tSkip = 12; return; }
-  if (EQ < 1 && (tMiss >= 3 || m > .88 * tFull)) { EQ = 1; DPR = E0; sizeCanvases(); }   // fewer pixels changed nothing: something else sets the pace, so the full picture comes back
+  if (tMiss < 3 && EQ > floor + .01) { sharp(Math.max(floor, EQ * (m > 58 ? .6 : m > 42 ? .7 : .85))); return; }
+  if (EQ < 1 && (tMiss >= 3 || m > .88 * tFull)) sharp(1);   // fewer pixels changed nothing: something else sets the pace, so the full picture comes back
   tOff = true;
 }
 
@@ -686,13 +708,20 @@ function drawRoad(lit, litCol, dimCol) {
   const edge = (1 - endK) * (1 - T * .5);
   const top = (sa, sb, col, dark) => {
     const n = strip(sa, sb, roadHW, 0); if (!n) return;
-    ctx.beginPath(); if (!tracePoly(WB, n)) return;
-    ctx.fillStyle = col;
     if (!dark && glow > .02) {       // the stretch the group has ridden lights the ground around it
-      ctx.shadowColor = 'rgba(255,178,36,' + (.75 * lit * glow).toFixed(3) + ')';
-      ctx.shadowBlur = 34 * DPR; ctx.fill(); ctx.shadowBlur = 12 * DPR; ctx.fill();
-      ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-    } else ctx.fill();
+      gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.clearRect(0, 0, glowCv.width, glowCv.height);
+      gctx.setTransform(GQ, 0, 0, GQ, castOnly ? -FAR : 0, 0); gctx.shadowOffsetX = castOnly ? FAR : 0;
+      pen = gctx; gctx.beginPath(); const seen = tracePoly(WB, n); pen = null;
+      if (seen) {
+        gctx.fillStyle = '#000'; gctx.shadowColor = 'rgba(255,178,36,' + (.75 * lit * glow).toFixed(3) + ')';
+        gctx.shadowBlur = 34 * GQ; gctx.fill(); gctx.shadowBlur = 12 * GQ; gctx.fill();
+        gctx.shadowBlur = 0; gctx.shadowColor = 'transparent';
+        // without the trick the black shape is there too; added to the scene as light, black adds nothing
+        ctx.globalCompositeOperation = castOnly ? 'source-over' : 'lighter'; ctx.drawImage(glowCv, 0, 0, glowCv.width / GQ, glowCv.height / GQ); ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    ctx.beginPath(); if (!tracePoly(WB, n)) return;
+    ctx.fillStyle = col; ctx.fill();
     if (dark && edge > .02) { ctx.globalAlpha = edge; ctx.strokeStyle = '#4A5C67'; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1; }   // an unlit road keeps a thin map-style outline
   };
   if (aheadNear) { top(roadS0, sL, rgb(litCol), false); top(Math.max(roadS0, sL - 1.5), drawn, rgb(dimCol), true); }
