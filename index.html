@@ -800,6 +800,7 @@ function showSent() { $('form').hidden = true; $('note').hidden = true; $('done'
 $('copy').addEventListener('click', () => {
   const b = $('copy'), url = 'https://mapmunk.com';
   if (navigator.share) { navigator.share({ title: 'Mapmunk', text: 'Something new is on the way.', url }).catch(() => {}); return; }
+  if (!navigator.clipboard) { b.textContent = 'mapmunk.com'; return; }     // no clipboard on a plain http page or in an old browser
   navigator.clipboard.writeText(url).then(() => { b.textContent = 'Link copied'; }, () => { b.textContent = 'mapmunk.com'; });
 });
 for (const b of document.querySelectorAll('[data-privacy]')) b.addEventListener('click', () => $('privacy').showModal());
