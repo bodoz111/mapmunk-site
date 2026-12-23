@@ -51,16 +51,20 @@ p,h1,h2{margin:0}
 
 <style>
 #app{position:relative;height:100%;min-height:540px;overflow:hidden;isolation:isolate}
+#land{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 #scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #scene.dragging{cursor:grabbing}
 .top{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px 0 12px;pointer-events:none}
-.top .logo{display:block;width:140px;height:auto}
-.top .pill{pointer-events:auto}
+.top .logo{display:block;width:140px;height:auto;filter:drop-shadow(0 0 10px rgba(11,17,20,.9))}
+.top .pill{pointer-events:auto;touch-action:none}
 .pill.amber{border:0;background:var(--amber);color:var(--on-amber);box-shadow:0 10px 28px rgba(255,178,36,.32),inset 0 1px 0 rgba(255,255,255,.55)}
 .top,.caption,.panel,.hint{transition:opacity .45s ease,visibility 0s}
 #app.fin .top,#app.fin .caption,#app.fin .panel,#app.fin .hint{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility 0s .45s}
+/* during the ride fingers turn the scene and never zoom the page; if the page is zoomed all the same, two fingers can bring it back */
+#app.zoomed #scene,#app.zoomed .panel,#app.zoomed .top .pill{touch-action:pinch-zoom}
 @media (min-width:900px){.top{padding:26px 40px 0 38px}.top .logo{width:168px}}
 </style>
+<canvas id="land" aria-hidden="true" hidden></canvas>
 <canvas id="scene" aria-hidden="true"></canvas>
 <header class="top">
 <svg class="logo" role="img" aria-label="Mapmunk" viewBox="0 0 1200 360"><g transform="translate(6 13) scale(0.64)"><path d="M106 349 V190 A50 50 0 0 1 206 190 V257 A50 50 0 0 0 306 257 V190 A50 50 0 0 1 406 190 V372" fill="none" stroke="#FFB224" stroke-width="56"></path><circle cx="106" cy="372" r="28.5" fill="none" stroke="#FFB224" stroke-width="17"></circle><circle cx="406" cy="372" r="37" fill="#F4F7F8"></circle></g><g transform="translate(344 218)" fill="none" stroke="#F4F7F8" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(8.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(162.5 0)"><circle cx="38" cy="-38" r="38"></circle><path d="M76 -76 V0"></path></g><g transform="translate(279.5 0)"><path d="M0 -76 V30"></path><circle cx="38" cy="-38" r="38"></circle></g><g transform="translate(389.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0 M60 -46 A30 30 0 0 1 120 -46 V0"></path></g><g transform="translate(550.5 0)"><path d="M0 -76 V-30 A30 30 0 0 0 60 -30 V-76"></path></g><g transform="translate(651.5 0)"><path d="M0 0 V-46 A30 30 0 0 1 60 -46 V0"></path></g><g transform="translate(752.5 0)"><path d="M0 -106 V0"></path><path d="M43 -76 L0 -34 L46 0"></path></g></g></svg>
@@ -71,6 +75,7 @@ p,h1,h2{margin:0}
 .caption{position:absolute;z-index:2;top:74px;left:20px;right:20px;pointer-events:none}
 .beat{margin-top:8px;max-width:9.6em;min-height:2.1em;font:700 clamp(28px,5.6vh,38px)/1.05 var(--display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance;transition:opacity .3s ease,transform .3s ease}
 .beat.swap{opacity:0;transform:translateY(8px)}
+.caption .kicker,.beat{text-shadow:0 0 10px var(--ground),0 0 22px var(--ground),0 0 40px rgba(11,17,20,.75)}   /* a halo in the ground's own colour: unseen on the ground, it keeps the words readable when the lit road passes behind them */
 .hint{position:absolute;z-index:2;left:0;right:0;bottom:calc(var(--panel-h,250px) + 20px);text-align:center;font:400 13px/17px var(--sans);color:var(--soft);pointer-events:none}
 .hint.off{opacity:0}
 @media (min-width:900px){.caption{top:clamp(84px,12.5vh,112px);left:48px;right:auto;width:36%}.beat{margin-top:12px;min-height:2em;font-size:clamp(40px,min(5.4vw,8.4vh),64px);line-height:1}.hint{left:38%;bottom:30px}}
@@ -82,7 +87,7 @@ p,h1,h2{margin:0}
 <p id="hint" class="hint">Drag to look around</p>
 
 <style>
-.panel{position:absolute;z-index:2;left:10px;right:10px;bottom:10px;display:grid;gap:10px;padding:16px 14px 14px;border-radius:38px}
+.panel{position:absolute;z-index:2;left:10px;right:10px;bottom:10px;display:grid;gap:10px;padding:16px 14px 14px;border-radius:38px;touch-action:none}
 .readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 10px}
 .readouts div{display:flex;flex-direction:column;min-width:0}
 .readouts b{font:600 26px/28px var(--display);font-variant-numeric:tabular-nums}
@@ -117,7 +122,7 @@ p,h1,h2{margin:0}
 </section>
 
 <style>
-.end{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:16px 20px 12px;text-align:center;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+.end{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:16px 20px 12px;text-align:center;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s;touch-action:pan-y pinch-zoom}
 .end.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s}
 .end-in{display:flex;flex-direction:column;align-items:center;flex:none;width:100%;max-width:440px;margin:auto 0}
 .end-logo{display:block;width:min(320px,78vw,38vh);height:auto}
@@ -132,6 +137,8 @@ p,h1,h2{margin:0}
 .cta:disabled{opacity:.7;cursor:default}
 .link{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .legal a{color:inherit}
+.legal .grp{display:inline-block}
+@media (max-width:679px){.legal .grp{display:block}.legal .dot{display:none}}
 .done{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:22px;padding:22px 16px 16px;border-radius:38px}
 .done svg{display:block;width:40px;height:40px}
 .done-t{margin-top:12px;font:700 26px/28px var(--display);letter-spacing:.01em;text-transform:uppercase}
@@ -163,11 +170,11 @@ p,h1,h2{margin:0}
 </div>
 <button id="again" class="pill again" type="button">Ride it again</button>
 </div>
-<p class="legal">© <span id="year">2026</span> Mapmunk · A product of MIBO TRADE IMPORT EXPORT S.R.L. · <a href="mailto:ride@mapmunk.com">ride@mapmunk.com</a> · <button class="link" type="button" data-privacy>Privacy</button></p>
+<p class="legal"><span class="grp">© <span id="year">2026</span> Mapmunk · A product of MIBO TRADE IMPORT EXPORT S.R.L.</span><span class="dot"> · </span><span class="grp"><a href="mailto:ride@mapmunk.com">ride@mapmunk.com</a> · <button class="link" type="button" data-privacy>Privacy</button></span></p>
 </section>
 
 <style>
-.sheet{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);padding:26px 22px 20px;border-radius:38px;color:var(--ink);overflow-y:auto}
+.sheet{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);padding:26px 22px 20px;border-radius:38px;color:var(--ink);overflow-y:auto;touch-action:pan-y pinch-zoom}
 .sheet::backdrop{background:rgba(11,17,20,.72)}
 .sheet h2{font:700 26px/28px var(--display);letter-spacing:.01em;text-transform:uppercase}
 .sheet p{margin-top:12px;font:400 15px/22px var(--sans);color:var(--soft)}
@@ -387,7 +394,7 @@ let W = 0, H = 0, DPR = 1, wide = false;
 let region = { x: 0, y: 0, w: 300, h: 300 };
 const valeC = { x: 0, y: 0 }, susSlot = { x: 0, y: 0, s: 1 }, endSlot = { x: 0, y: 0, s: 1 };
 
-const app = $('app'), cv = $('scene'), ctx = cv.getContext('2d');
+const app = $('app'), cv = $('scene'), ctx = cv.getContext('2d'), land = $('land');
 const capEl = document.querySelector('.caption'), panEl = document.querySelector('.panel'), endEl = $('end'), endLogo = $('endLogo'), endSym = $('endSym');
 const beatEl = $('beat'), hintEl = $('hint'), callEl = $('call'), callT = $('callT'), paceEl = $('pace'), emailEl = $('email');
 
@@ -408,10 +415,16 @@ function fitVale() {                // how far the camera stands so the whole ro
   valeC.x = region.x + region.w / 2 - bb.cx; valeC.y = region.y + region.h / 2 - bb.cy;
   [cam.x, cam.y, cam.z, cam.tx, cam.ty, cam.tz] = keep; basis();
 }
+function sizeCanvases() {
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  if (glOn) { land.width = cv.width; land.height = cv.height; glClean = true; }
+}
 function layout() {
   const box = app.getBoundingClientRect();
-  W = box.width; H = box.height; DPR = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  W = box.width; H = box.height;
+  const e0 = Math.min(window.devicePixelRatio || 1, 2);
+  if (e0 !== E0 || Math.abs(W * H - tArea) > .3 * tArea) { E0 = e0; EQ = 1; tOff = false; tN = 0; tSkip = 30; tArea = W * H; }   // another screen or another size: sharpness starts over
+  DPR = E0 * EQ; sizeCanvases();
   wide = W >= 900; F = 1.45 * H;
   const pan = panEl.getBoundingClientRect(), cap = capEl.getBoundingClientRect();
   app.style.setProperty('--panel-h', Math.round(pan.height) + 'px');
@@ -504,13 +517,95 @@ function aim(dt) {                  // where the camera wants to be, and how fla
   snapCam = false;
 }
 
+/* ---------- staying fluent ----------
+   The scene is drawn as sharp as the screen (at most 2 pixels per point). When frames then come more slowly than the
+   screen asks for them, the scene is drawn with fewer pixels, step by step, until it runs smoothly. Words and buttons
+   are not part of the canvas and stay sharp either way. */
+let E0 = 1, EQ = 1, pace0 = 16.7, tOff = false, tN = 0, tSkip = 30, tFull = 0, tWas = 0, tMiss = 0, tArea = 0;
+const tBuf = new Float32Array(30);
+function tune(ms) {
+  if (tOff) return;
+  if (ms > 250) { tN = 0; tSkip = 12; return; }             // the page was away
+  if (tSkip > 0) { tSkip--; return; }
+  tBuf[tN++] = ms; if (tN < 30) return;
+  tN = 0;
+  const m = Array.from(tBuf).sort((a, b) => a - b)[21];     // the time between two frames that seven in ten of the last frames kept to
+  if (m <= Math.max(21.5, 1.35 * pace0)) { if (EQ < 1) tOff = true; return; }   // fluent; once pixels have been given up, it stays that way
+  const floor = E0 > 1 ? Math.max(1 / E0, .5) : W * H > 2e6 ? .75 : 1;
+  if (EQ === 1) { tFull = m; tMiss = 0; } else tMiss = m > .92 * tWas ? tMiss + 1 : 0;   // did the last step help at all?
+  tWas = m;
+  if (tMiss < 3 && EQ > floor + .01) { EQ = Math.max(floor, EQ * (m > 58 ? .6 : m > 42 ? .7 : .85)); DPR = E0 * EQ; sizeCanvases(); tSkip = 12; return; }
+  if (EQ < 1 && (tMiss >= 3 || m > .88 * tFull)) { EQ = 1; DPR = E0; sizeCanvases(); }   // fewer pixels changed nothing: something else sets the pace, so the full picture comes back
+  tOff = true;
+}
+
+/* ---------- the mountain's lines on the graphics card ----------
+   Thousands of thin lines cost a 2D canvas more with every pixel of the screen; drawn as triangles on their own canvas,
+   under the scene, they cost next to nothing. Where WebGL is missing or only emulated, the lines are stroked on the 2D canvas. */
+let gl = null, glOn = false, glV = null, glLoc = null, glClean = true, glMAX = 0;
+const VS = 'attribute vec4 aSeg;attribute float aInk;attribute vec2 aCorner;uniform vec2 uView;uniform float uPx;varying vec3 vL;varying vec2 vInk;' +
+  'void main(){vec2 a=aSeg.xy*uPx,b=aSeg.zw*uPx,d=b-a;float len=length(d);vec2 dir=len>1e-4?d/len:vec2(1.0,0.0);' +
+  'float major=step(1.5,aInk),r=(major>0.5?0.625:0.5)*uPx+1.0,along=aCorner.x*len+(aCorner.x*2.0-1.0)*r;' +
+  'vec2 p=a+dir*along+vec2(-dir.y,dir.x)*aCorner.y*r;vL=vec3(along,aCorner.y*r,len);vInk=vec2(aInk-2.0*major,major);' +
+  'gl_Position=vec4(p.x/(uView.x*uPx)*2.0-1.0,1.0-p.y/(uView.y*uPx)*2.0,0.0,1.0);}';
+const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
+  'uniform float uPx;varying vec3 vL;varying vec2 vInk;' +
+  'void main(){float hw=(vInk.y>0.5?0.625:0.5)*uPx,t=clamp(vL.x,0.0,vL.z),c=clamp(hw+0.5-length(vec2(vL.x-t,vL.y)),0.0,1.0)*vInk.x;' +
+  'gl_FragColor=vec4((vInk.y>0.5?vec3(0.2902,0.3608,0.4039):vec3(0.1686,0.2157,0.2510))*c,c);}';   // #4A5C67 and #2B3740, the two inks of the 2D strokes
+function glSetup() {
+  try {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader'); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    gl.bindAttribLocation(pr, 0, 'aSeg'); gl.bindAttribLocation(pr, 1, 'aInk'); gl.bindAttribLocation(pr, 2, 'aCorner');
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+    gl.useProgram(pr);
+    glLoc = { view: gl.getUniformLocation(pr, 'uView'), px: gl.getUniformLocation(pr, 'uPx') };
+    const corner = new Float32Array(CTN * 8), idx = new Uint16Array(CTN * 6);   // every segment is a quad: two triangles around the line
+    for (let i = 0; i < CTN; i++) { corner.set([0, -1, 0, 1, 1, -1, 1, 1], i * 8); idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, corner, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());      // the segments' places on screen, written again every frame
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(glMAX); gl.clearColor(0, 0, 0, 0);   // where lines meet, the stronger one counts: no beads at the joints
+    return gl.getError() === gl.NO_ERROR;
+  } catch (err) { return false; }
+}
+function glInit() {
+  if (!CTN || CTN * 4 > 65535 || !land || !land.getContext) return false;
+  const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true };
+  try {
+    gl = land.getContext('webgl2', o);
+    if (gl) glMAX = gl.MAX;
+    else { gl = land.getContext('webgl', o); const x = gl && gl.getExtension('EXT_blend_minmax'); if (!x) return false; glMAX = x.MAX_EXT; }
+  } catch (err) { return false; }
+  land.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glOn = false; land.hidden = true; });
+  land.addEventListener('webglcontextrestored', () => { glOn = glSetup(); land.hidden = !glOn; if (glOn) sizeCanvases(); });
+  glV = new Float32Array(CTN * 20);
+  return glSetup();
+}
+function glWipe() { if (!glClean) { gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT); glClean = true; } }
+function glPaint(n) {
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (n) {
+    gl.uniform2f(glLoc.view, W, H); gl.uniform1f(glLoc.px, gl.drawingBufferWidth / W);
+    gl.bufferData(gl.ARRAY_BUFFER, glV.subarray(0, n * 20), gl.DYNAMIC_DRAW); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0);
+  }
+  glClean = !n;
+}
+
 /* ---------- drawing ---------- */
 const NB = 6; let bufs = null; const cnts = new Int32Array(NB * 2);
 function drawContours(alpha) {
-  if (alpha < .01) return;
-  if (!bufs) { bufs = []; for (let i = 0; i < NB * 2; i++) bufs.push(new Float32Array(CTN * 4)); }
+  const onCard = glOn;
+  if (alpha < .01) { if (onCard) glWipe(); return; }
+  if (!onCard && !bufs) { bufs = []; for (let i = 0; i < NB * 2; i++) bufs.push(new Float32Array(CTN * 4)); }
   const dC = Math.hypot(cam.x - 256, cam.y - 256, cam.z - 50), zn = Math.max(30, dC - 330);
   cnts.fill(0);
+  let gn = 0;
   for (let i = 0, p = 0; i < CTN; i++, p += 7) {
     let XA = CT[p], YA = CT[p + 1], XB = CT[p + 2], YB = CT[p + 3];
     const u = CT[p + 4] - cam.z;
@@ -525,9 +620,16 @@ function drawContours(alpha) {
     let ax = ox + F * xa / za, ay = oy - F * ya / za, bx = ox + F * xb / zb, by = oy - F * yb / zb;
     if (T > 0) { ax += (fx + fs * XA - ax) * T; ay += (fy + fs * YA - ay) * T; bx += (fx + fs * XB - bx) * T; by += (fy + fs * YB - by) * T; }
     if ((ax < -30 && bx < -30) || (ax > W + 30 && bx > W + 30) || (ay < -30 && by < -30) || (ay > H + 30 && by > H + 30)) continue;
-    const fog = clamp(1 - ((za + zb) * .5 - zn) / 720, 0, .999) * CT[p + 6], bi = (fog * NB | 0) + (CT[p + 5] ? NB : 0), buf = bufs[bi], c = cnts[bi];
+    const fog = clamp(1 - ((za + zb) * .5 - zn) / 720, 0, .999) * CT[p + 6], lv = fog * NB | 0;
+    if (onCard) {                    // the same six strengths as the strokes below, written into the segment's four corners
+      const lvl = (lv + .5) / NB, ink = alpha * (.1 + .9 * lvl * lvl) + (CT[p + 5] ? 2 : 0);
+      for (let k = 0; k < 4; k++) { glV[gn++] = ax; glV[gn++] = ay; glV[gn++] = bx; glV[gn++] = by; glV[gn++] = ink; }
+      continue;
+    }
+    const bi = lv + (CT[p + 5] ? NB : 0), buf = bufs[bi], c = cnts[bi];
     buf[c] = ax; buf[c + 1] = ay; buf[c + 2] = bx; buf[c + 3] = by; cnts[bi] = c + 4;
   }
+  if (onCard) { glPaint(gn / 20); return; }
   ctx.lineCap = 'round';
   for (let b = 0; b < NB * 2; b++) {
     const c = cnts[b]; if (!c) continue;
@@ -607,17 +709,35 @@ function drawRoad(lit, litCol, dimCol) {
   // the pulse running ahead of the group
   if (T < .98) {
     ctx.globalCompositeOperation = 'lighter';
-    for (const p of pulses) {
-      const c = p.s + p.d, k = (1 - p.d / 280) * (1 - T);
-      for (let h = 18; h >= 6; h -= 6) {     // three overlapping pieces, so the pulse has soft ends
-        const n = strip(Math.max(roadS0, c - h), Math.min(drawn, c + h), roadHW, .1);
-        if (n) { ctx.beginPath(); if (tracePoly(WB, n)) { ctx.fillStyle = 'rgba(255,214,140,' + (.12 * k).toFixed(4) + ')'; ctx.fill(); } }
-      }
+    for (const p of pulses) {         // one piece of road, brightest in its middle and fading evenly to both ends
+      const c = p.s + p.d, k = (1 - p.d / 280) * (1 - T), n = strip(Math.max(roadS0, c - 18), Math.min(drawn, c + 18), roadHW, .1);
+      if (!n) continue;
+      at(c - 18, o2); if (!proj(o2.x, o2.y, o2.z)) continue;
+      const x0 = q.x, y0 = q.y;
+      at(c + 18, o2); if (!proj(o2.x, o2.y, o2.z) || Math.hypot(q.x - x0, q.y - y0) < .5) continue;
+      const g = ctx.createLinearGradient(x0, y0, q.x, q.y);
+      for (let i = 0; i <= 8; i++) { const w = Math.cos(PI * (i / 8 - .5)); g.addColorStop(i / 8, 'rgba(255,214,140,' + (.36 * k * w * w).toFixed(4) + ')'); }
+      ctx.beginPath(); if (tracePoly(WB, n)) { ctx.fillStyle = g; ctx.fill(); }
     }
     ctx.globalCompositeOperation = 'source-over';
   }
 }
 
+// The headlight's picture, painted once: 25 units long, .9 wide on each side at the rider and 4.6 at the far end, fading
+// along its length and feathered at the sides. The picture reaches 5.75 units to each side, so the feather has room.
+const BEAM = document.createElement('canvas');
+BEAM.width = 48; BEAM.height = 96;
+{
+  const g = BEAM.getContext('2d'), im = g.createImageData(48, 96), d = im.data;
+  for (let y = 0; y < 96; y++) {
+    const v = (y + .5) / 96, half = lerp(.9, 4.6, v) / 5.75, along = smooth(v / .08) * (1 - v);
+    for (let x = 0; x < 48; x++) {
+      const u = Math.abs((x + .5) / 24 - 1) / half, i = (y * 48 + x) * 4;
+      d[i] = 255; d[i + 1] = 238; d[i + 2] = 200; d[i + 3] = Math.round(255 * .34 * along * (1 - smooth((u - .45) / .8)));
+    }
+  }
+  g.putImageData(im, 0, 0);
+}
 function drawRider(r, k) {
   const a = r.a * k;
   if (a < .01) return;
@@ -635,14 +755,20 @@ function drawRider(r, k) {
     ctx.strokeStyle = 'rgba(255,196,92,' + (a * .5 * (1 - i / 6)).toFixed(3) + ')'; ctx.lineWidth = clamp(1.3 * u * (1 - i / 7), 1, 5); ctx.stroke();
     px = q.x; py = q.y;
   }
-  // the headlight on the road ahead
+  // the headlight on the road ahead: a soft cone, so the lights of a group melt into each other instead of forming tiles
   at(r.s + 2, o2); at(r.s + 27, o3);
-  const p = [];
-  for (const [o, hw] of [[o2, .9], [o3, 4.6], [o3, -4.6], [o2, -.9]]) { if (!proj(o.x - o.ty * (lane + hw), o.y + o.tx * (lane + hw), o.z + .4)) break; p.push(q.x, q.y); }
-  if (p.length === 8) {
-    const grd = ctx.createLinearGradient(sx, sy, (p[2] + p[4]) / 2, (p[3] + p[5]) / 2);
-    grd.addColorStop(0, 'rgba(255,238,200,' + (.34 * a).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,238,200,0)');
-    ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.lineTo(p[6], p[7]); ctx.closePath(); ctx.fill();
+  if (proj(o2.x - o2.ty * lane, o2.y + o2.tx * lane, o2.z + .4)) {
+    const nx = q.x, ny = q.y;
+    if (proj(o3.x - o3.ty * lane, o3.y + o3.tx * lane, o3.z + .4)) {
+      const ex = q.x, ey = q.y;
+      if (proj(o3.x - o3.ty * (lane + 5.75), o3.y + o3.tx * (lane + 5.75), o3.z + .4)) {
+        const wx = q.x - ex, wy = q.y - ey;        // half of the cone's picture at its far end, as it lies on screen
+        ctx.globalAlpha = a;
+        ctx.setTransform(DPR * wx / 24, DPR * wy / 24, DPR * (ex - nx) / 96, DPR * (ey - ny) / 96, DPR * (nx - wx), DPR * (ny - wy));
+        ctx.drawImage(BEAM, 0, 0);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1;
+      }
+    }
   }
   const R = clamp(6.5 * u * (1 + .25 * beatEnv), 4, 46), halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
   halo.addColorStop(0, 'rgba(255,200,104,' + (.6 * a).toFixed(3) + ')'); halo.addColorStop(1, 'rgba(255,178,36,0)');
@@ -651,10 +777,13 @@ function drawRider(r, k) {
   ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sx, sy, clamp(1.15 * u, 1.2, 6), 0, 2 * PI); ctx.fill();
 }
 
+function ground() {                 // an empty scene: with the lines on their own canvas, this one stays clear and the page's ground shows through
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (glOn) ctx.clearRect(0, 0, W, H); else { ctx.fillStyle = '#0B1114'; ctx.fillRect(0, 0, W, H); }
+}
 function draw() {
   basis();
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#0B1114'; ctx.fillRect(0, 0, W, H);
+  ground();
   if (!CT) return;
   drawStars();
   drawContours(conK);
@@ -721,7 +850,7 @@ function finish() {                 // the drawn symbol hands over to the real l
   app.classList.add('fin'); endEl.classList.add('on'); endEl.inert = false; endShown = true;
   endSym.setAttribute('opacity', '1');
   running = false; cancelAnimationFrame(raf);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#0B1114'; ctx.fillRect(0, 0, W, H);
+  ground(); if (glOn) glWipe();
 }
 function replay() {
   endSym.setAttribute('opacity', '0'); endEl.classList.remove('on'); endEl.inert = true; endShown = false; app.classList.remove('fin'); endEl.scrollTop = 0; app.scrollTop = 0;
@@ -736,7 +865,9 @@ let uiAt = 0;
 function frame(now) {
   if (!running) return;
   raf = requestAnimationFrame(frame);
-  const t = now / 1000, dt = last ? Math.min(.05, t - last) : .016; last = t; time += dt;
+  const t = now / 1000, dt = last ? Math.min(.05, t - last) : .016;
+  if (last) tune((t - last) * 1000);
+  last = t; time += dt;
   step(dt);
   if (!running) return;
   aim(dt); draw();
@@ -817,6 +948,9 @@ function start(d) {
   if (d.sent) { st.sent = true; showSent(); }
   setView(d.view === 'sa' || d.view === 'sus' ? d.view : 'vale');
   if (n > 1) callEl.classList.remove('nudge');
+  glOn = glInit(); land.hidden = !glOn;
+  const vv = window.visualViewport;   // a zoomed page hands the two-finger gesture back to the browser, so it can be zoomed out again
+  if (vv) { const zoomed = () => { if (vv.scale > 1.01) app.classList.add('zoomed'); else app.classList.remove('zoomed'); }; vv.addEventListener('resize', zoomed); zoomed(); }
   layout();
   new ResizeObserver(layout).observe(app);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
@@ -827,7 +961,18 @@ function start(d) {
   }
   if (d.s > 0) { st.phase = 'ride'; drawn = TOTAL; riders.forEach((r, k) => { r.s = Math.max(0, Math.min(TOTAL - 1, d.s) - 12 * k); r.a = 1; }); tailS = riders[riders.length - 1].s; }
   ui(); showHint(8000);
-  running = true; raf = requestAnimationFrame(frame);
+  aim(0); draw();
+  // Before the ride starts, a few empty frames tell how often this screen asks for a picture when nothing holds it back.
+  const gaps = []; let was = 0;
+  const probe = (now) => {
+    if (running) return;              // a button has already started things
+    if (was) gaps.push(now - was);
+    was = now;
+    if (gaps.length < 6) { raf = requestAnimationFrame(probe); return; }
+    gaps.sort((a, b) => a - b); pace0 = clamp(gaps[1], 4, 50);
+    running = true; raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(probe);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ n: riders.length, view: st.view, pace: st.pace, s: Math.round(riders[0].s), phase: st.phase, email: emailEl.value, sent: st.sent }));
