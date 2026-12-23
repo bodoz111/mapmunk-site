@@ -72,10 +72,9 @@ p,h1,h2{margin:0}
 </header>
 
 <style>
-.caption{position:absolute;z-index:2;top:74px;left:20px;right:20px;pointer-events:none}
+.caption{position:absolute;z-index:2;top:74px;left:20px;right:20px;pointer-events:none;filter:drop-shadow(0 0 5px var(--ground)) drop-shadow(0 0 12px rgba(11,17,20,.85))}   /* a halo in the ground's own colour, cast by the whole block at once: unseen on the ground, it keeps the words readable when the lit road passes behind them */
 .beat{margin-top:8px;max-width:9.6em;min-height:2.1em;font:700 clamp(28px,5.6vh,38px)/1.05 var(--display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance;transition:opacity .3s ease,transform .3s ease}
 .beat.swap{opacity:0;transform:translateY(8px)}
-.caption .kicker,.beat{text-shadow:0 0 10px var(--ground),0 0 22px var(--ground),0 0 40px rgba(11,17,20,.75)}   /* a halo in the ground's own colour: unseen on the ground, it keeps the words readable when the lit road passes behind them */
 .hint{position:absolute;z-index:2;left:0;right:0;bottom:calc(var(--panel-h,250px) + 20px);text-align:center;font:400 13px/17px var(--sans);color:var(--soft);pointer-events:none}
 .hint.off{opacity:0}
 @media (min-width:900px){.caption{top:clamp(84px,12.5vh,112px);left:48px;right:auto;width:36%}.beat{margin-top:12px;min-height:2em;font-size:clamp(40px,min(5.4vw,8.4vh),64px);line-height:1}.hint{left:38%;bottom:30px}}
@@ -979,8 +978,21 @@ function start(d) {
   setView(d.view === 'sa' || d.view === 'sus' ? d.view : 'vale');
   if (n > 1) callEl.classList.remove('nudge');
   glOn = glInit(); land.hidden = !glOn;
-  const vv = window.visualViewport;   // a zoomed page hands the two-finger gesture back to the browser, so it can be zoomed out again
-  if (vv) { const zoomed = () => { if (vv.scale > 1.01) app.classList.add('zoomed'); else app.classList.remove('zoomed'); }; vv.addEventListener('resize', zoomed); zoomed(); }
+  // A zoomed page shows only a part of itself. The scene then takes exactly the part that is seen, so nothing is cut off,
+  // and the two-finger gesture goes back to the browser, so the page can be zoomed out again.
+  const vv = window.visualViewport;
+  if (vv) {
+    let due = false;
+    const seen = () => {
+      due = false;
+      const z = vv.scale > 1.01, st2 = app.style;
+      if (z) app.classList.add('zoomed'); else app.classList.remove('zoomed');
+      st2.width = z ? vv.width.toFixed(1) + 'px' : ''; st2.height = z ? vv.height.toFixed(1) + 'px' : ''; st2.minHeight = z ? '0' : '';
+      st2.transform = z ? 'translate(' + vv.pageLeft.toFixed(1) + 'px,' + vv.pageTop.toFixed(1) + 'px)' : '';
+    };
+    const soon = () => { if (!due) { due = true; requestAnimationFrame(seen); } };
+    vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); seen();
+  }
   layout();
   new ResizeObserver(layout).observe(app);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
