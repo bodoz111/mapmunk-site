@@ -978,20 +978,27 @@ function start(d) {
   setView(d.view === 'sa' || d.view === 'sus' ? d.view : 'vale');
   if (n > 1) callEl.classList.remove('nudge');
   glOn = glInit(); land.hidden = !glOn;
-  // A zoomed page shows only a part of itself. The scene then takes exactly the part that is seen, so nothing is cut off,
-  // and the two-finger gesture goes back to the browser, so the page can be zoomed out again.
+  // A zoomed page shows only a part of itself. A phone can also bring a page back already zoomed, with its edges cut off.
+  // The scene then takes exactly the part that is seen, and the two-finger gesture goes back to the browser, so the page
+  // can be zoomed out again. Three limits: the box waits until the fingers have stopped; it keeps still while someone types
+  // (the keyboard changes what is seen, and the phone itself brings the field into view); and a zoom so deep that the
+  // layout would not fit is left to behave like any zoomed page, to be read part by part.
   const vv = window.visualViewport;
   if (vv) {
-    let due = false;
+    let timer = 0;
+    const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && a.type !== 'range'); };
     const seen = () => {
-      due = false;
-      const z = vv.scale > 1.01, st2 = app.style;
-      if (z) app.classList.add('zoomed'); else app.classList.remove('zoomed');
-      st2.width = z ? vv.width.toFixed(1) + 'px' : ''; st2.height = z ? vv.height.toFixed(1) + 'px' : ''; st2.minHeight = z ? '0' : '';
-      st2.transform = z ? 'translate(' + vv.pageLeft.toFixed(1) + 'px,' + vv.pageTop.toFixed(1) + 'px)' : '';
+      timer = 0;
+      const z = vv.scale > 1.01, box = app.style;
+      app.classList.toggle('zoomed', z);
+      if (typing()) return;
+      const fit = z && vv.width >= 320 && vv.height >= 440;
+      box.width = fit ? vv.width.toFixed(1) + 'px' : ''; box.height = fit ? vv.height.toFixed(1) + 'px' : ''; box.minHeight = fit ? '0' : '';
+      box.transform = fit ? 'translate(' + vv.pageLeft.toFixed(1) + 'px,' + vv.pageTop.toFixed(1) + 'px)' : '';
     };
-    const soon = () => { if (!due) { due = true; requestAnimationFrame(seen); } };
-    vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); seen();
+    const soon = () => { clearTimeout(timer); timer = setTimeout(seen, 140); };
+    vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); document.addEventListener('focusout', soon);
+    seen();
   }
   layout();
   new ResizeObserver(layout).observe(app);
